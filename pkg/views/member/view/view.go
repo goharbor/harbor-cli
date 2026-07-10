@@ -35,6 +35,14 @@ var columns = []table.Column{
 	{Title: "Project ID", Width: 12},
 }
 
+func memberColumns(wide bool) []table.Column {
+	if wide {
+		return columns
+	}
+	colsToRemove := []string{"Role ID", "Project ID"}
+	return utils.RemoveColumns(columns, colsToRemove)
+}
+
 func memberRow(member *models.ProjectMemberEntity, wide bool) table.Row {
 	memberID := strconv.FormatInt(member.ID, 10)
 	roleName := utils.CamelCaseToHR(member.RoleName)
@@ -71,12 +79,7 @@ func memberRow(member *models.ProjectMemberEntity, wide bool) table.Row {
 func ViewMember(member *models.ProjectMemberEntity, wide bool) {
 	rows := []table.Row{memberRow(member, wide)}
 
-	if !wide {
-		colsToRemove := []string{"Role ID", "Project ID"}
-		columns = utils.RemoveColumns(columns, colsToRemove)
-	}
-
-	m := tablelist.NewModel(columns, rows, len(rows))
+	m := tablelist.NewModel(memberColumns(wide), rows, len(rows))
 
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fmt.Println("Error running program:", err)
