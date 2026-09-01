@@ -63,7 +63,10 @@ func UpdateQuotaCommand() *cobra.Command {
 					}
 				}
 			} else {
-				storage = update.UpdateQuotaView(quota)
+				storage, err = update.UpdateQuotaView(quota)
+				if err != nil {
+					return err
+				}
 				storageValue, err = utils.StorageStringToBytes(storage)
 				if err != nil {
 					return fmt.Errorf("failed to parse storage: %v", err)
@@ -94,7 +97,6 @@ func UpdateQuotaCommand() *cobra.Command {
 }
 
 func GetQuotaFromUser(args []string, opts api.ListQuotaFlags) (*models.Quota, error) {
-	var err error
 	var quota *models.Quota
 
 	if len(args) > 0 {
@@ -132,7 +134,10 @@ func GetQuotaFromUser(args []string, opts api.ListQuotaFlags) (*models.Quota, er
 			return nil, err
 		}
 	} else {
-		quotaID := prompt.GetQuotaIDFromUser()
+		quotaID, err := prompt.GetQuotaIDFromUser()
+		if err != nil {
+			return nil, err
+		}
 		if quotaID == 0 {
 			err := fmt.Errorf("failed to get quotaID from user")
 			return nil, err
