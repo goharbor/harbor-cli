@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"regexp"
 	"strconv"
@@ -28,7 +29,6 @@ import (
 	"github.com/gocarina/gocsv"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/user"
 	uview "github.com/goharbor/harbor-cli/pkg/views/user/select"
-	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 	"go.yaml.in/yaml/v4"
 	"golang.org/x/term"
@@ -84,7 +84,7 @@ func ParseProjectRepo(projectRepo string) (project, repo string, err error) {
 }
 
 func ParseProjectRepoReference(projectRepoReference string) (project, repo, reference string, err error) {
-	log.Debugf("Parsing input: %s", projectRepoReference)
+	slog.Debug(fmt.Sprintf("Parsing input: %s", projectRepoReference))
 
 	var ref string
 	var repoPath string
@@ -212,16 +212,19 @@ func GetUserIdFromUser() int64 {
 	credentialName := viper.GetString("current-credential-name")
 	client, err := GetClientByCredentialName(credentialName)
 	if err != nil {
-		log.Fatal(err)
+		slog.Error(err.Error())
+		os.Exit(1)
 	}
 	ctx := context.Background()
 	response, err := client.User.ListUsers(ctx, &user.ListUsersParams{})
 	if err != nil {
-		log.Fatal(err)
+		slog.Error(err.Error())
+		os.Exit(1)
 	}
 	userId, err := uview.UserList(response.Payload)
 	if err != nil {
-		log.Fatal(err)
+		slog.Error(err.Error())
+		os.Exit(1)
 	}
 	return userId
 }

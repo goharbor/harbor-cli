@@ -21,7 +21,8 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/views/quota/list"
-	log "github.com/sirupsen/logrus"
+	"log/slog"
+	"os"
 )
 
 type CreateView struct {
@@ -93,7 +94,8 @@ func UpdateQuotaView(quta *models.Quota) string {
 		),
 	).WithTheme(theme).Run()
 	if err != nil {
-		log.Fatal(err)
+		slog.Error(err.Error())
+		os.Exit(1)
 	}
 
 	return fmt.Sprintf("%v%v", createView.Value, createView.StorageUnit)

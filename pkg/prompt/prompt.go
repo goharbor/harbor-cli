@@ -46,7 +46,7 @@ import (
 	sview "github.com/goharbor/harbor-cli/pkg/views/scanner/select"
 	uview "github.com/goharbor/harbor-cli/pkg/views/user/select"
 	wview "github.com/goharbor/harbor-cli/pkg/views/webhook/select"
-	log "github.com/sirupsen/logrus"
+	"log/slog"
 )
 
 func GetRegistryNameFromUser() (int64, error) {
@@ -152,7 +152,7 @@ func GetRepoNameFromUser(projectName string) string {
 	go func() {
 		response, err := api.ListRepository(projectName, false)
 		if err != nil {
-			log.Fatal(err)
+			slog.Error(err.Error())
 		}
 		repoView.RepositoryList(response.Payload, repositoryName)
 	}()
@@ -328,7 +328,7 @@ func GetQuotaIDFromUser() int64 {
 	go func() {
 		response, err := api.ListQuota(*&api.ListQuotaFlags{})
 		if err != nil {
-			log.Errorf("failed to list quota: %v", err)
+			slog.Error("failed to list quota", "error", err)
 		}
 		qview.QuotaList(response.Payload, QuotaID)
 	}()
