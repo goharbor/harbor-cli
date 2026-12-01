@@ -14,15 +14,23 @@
 package retention
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/retention"
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/goharbor/harbor-cli/pkg/views/retention/list"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+)
+
+var (
+	getRetentionId = api.GetRetentionId
+	listRetention  = api.ListRetention
 )
 
 func ListRetentionRulesCommand() *cobra.Command {
@@ -76,23 +84,24 @@ Examples:
 				projectIDStr = projectName
 			}
 
-			retentionID, err := api.GetRetentionId(projectIDStr, isName)
+			retentionID, err := getRetentionId(projectIDStr, isName)
 			if err != nil {
 				return fmt.Errorf("%w", err)
 			}
 
-			resp, err := api.ListRetention(retentionID)
+			resp, err := listRetention(retentionID)
 			if err != nil {
 				return fmt.Errorf("failed to list retention rules: %w", err)
 			}
 
 			formatFlag := viper.GetString("output-format")
 			if formatFlag != "" {
-				utils.PrintPayloadInJSONFormat(resp)
-				return nil
+				return formatRetentionRules(resp, formatFlag)
 			}
 
-			list.ListRetentionRules(resp.Payload.Rules)
+			if resp.Payload != nil {
+				list.ListRetentionRules(resp.Payload.Rules)
+			}
 			return nil
 		},
 	}
@@ -101,4 +110,76 @@ Examples:
 	cmd.Flags().IntVarP(&projectID, "project-id", "i", -1, "Project ID")
 
 	return cmd
+}
+
+type retentionRuleCSV struct {
+	PolicyID       int64  `csv:"policy_id"`
+	Algorithm      string `csv:"algorithm"`
+	ID             int64  `csv:"id"`
+	Priority       int64  `csv:"priority"`
+	Disabled       bool   `csv:"disabled"`
+	Action         string `csv:"action"`
+	Template       string `csv:"template"`
+	Params         string `csv:"params"`
+	ScopeSelectors string `csv:"scope_selectors"`
+	TagSelectors   string `csv:"tag_selectors"`
+}
+
+func encodeOptionalJSON(hasData bool, v any) (string, error) {
+	if !hasData {
+		return "", nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func buildRetentionRuleCSVRows(policy *models.RetentionPolicy) ([]retentionRuleCSV, error) {
+	if policy == nil {
+		return []retentionRuleCSV{}, nil
+	}
+	rows := make([]retentionRuleCSV, 0, len(policy.Rules))
+	for _, rule := range policy.Rules {
+		if rule == nil {
+			continue
+		}
+		params, err := encodeOptionalJSON(len(rule.Params) > 0, rule.Params)
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal retention rule params: %w", err)
+		}
+		scopeSelectors, err := encodeOptionalJSON(len(rule.ScopeSelectors) > 0, rule.ScopeSelectors)
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal retention rule scope selectors: %w", err)
+		}
+		tagSelectors, err := encodeOptionalJSON(len(rule.TagSelectors) > 0, rule.TagSelectors)
+		if err != nil {
+			return nil, fmt.Errorf("failed to marshal retention rule tag selectors: %w", err)
+		}
+		rows = append(rows, retentionRuleCSV{
+			PolicyID:       policy.ID,
+			Algorithm:      policy.Algorithm,
+			ID:             rule.ID,
+			Priority:       rule.Priority,
+			Disabled:       rule.Disabled,
+			Action:         rule.Action,
+			Template:       rule.Template,
+			Params:         params,
+			ScopeSelectors: scopeSelectors,
+			TagSelectors:   tagSelectors,
+		})
+	}
+	return rows, nil
+}
+
+func formatRetentionRules(resp retention.GetRetentionOK, formatFlag string) error {
+	if formatFlag == "csv" {
+		rows, err := buildRetentionRuleCSVRows(resp.Payload)
+		if err != nil {
+			return err
+		}
+		return utils.PrintFormat(rows, formatFlag)
+	}
+	return utils.PrintFormat(resp.Payload, formatFlag)
 }
