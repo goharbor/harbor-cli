@@ -14,6 +14,7 @@
 package selection
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -58,6 +59,27 @@ type Model struct {
 	Aborted bool
 }
 
+// ErrUserAborted is returned when the user quits a picker without choosing.
+var ErrUserAborted = errors.New("user aborted selection")
+
+// ErrNoSelection is returned when a picker exits without a chosen item.
+var ErrNoSelection = errors.New("no item selected")
+
+// Selected returns the item chosen in a finished selection program.
+func Selected(m tea.Model) (string, error) {
+	model, ok := m.(Model)
+	if !ok {
+		return "", ErrNoSelection
+	}
+	if model.Aborted {
+		return "", ErrUserAborted
+	}
+	if model.Choice == "" {
+		return "", ErrNoSelection
+	}
+	return model.Choice, nil
+}
+
 func NewModel(items []list.Item, construct string) Model {
 	const defaultWidth = 20
 	l := list.New(items, ItemDelegate{}, defaultWidth, listHeight)
@@ -83,6 +105,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		switch keypress := msg.String(); keypress {
+		case "ctrl+c":
+			m.Aborted = true
+			return m, tea.Quit
+		case "q", "esc":
+			if m.List.FilterState() == list.Filtering {
+				break // let the list handle it (esc exits filter mode, q types "q")
+			}
+			m.Aborted = true
+			return m, tea.Quit
 		case "enter":
 			if m.List.FilterState() != list.Filtering {
 				i, ok := m.List.SelectedItem().(Item)

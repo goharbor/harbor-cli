@@ -63,14 +63,17 @@ Supports output formatting such as JSON or YAML using the --output (-o) flag.`,
 					return fmt.Errorf("failed to get project name: %v", utils.ParseHarborErrorMsg(err))
 				}
 				repoName = prompt.GetRepoNameFromUser(projectName)
-				reference = prompt.GetReferenceFromUser(repoName, projectName)
+				reference, err = prompt.GetReferenceFromUser(repoName, projectName)
+				if err != nil {
+					return fmt.Errorf("failed to get artifact reference: %v", utils.ParseHarborErrorMsg(err))
+				}
 			}
 
 			if reference == "" {
 				if len(args) > 0 {
 					return fmt.Errorf("Invalid artifact reference format: %s", args[0])
 				} else {
-					return fmt.Errorf("Invalid artifact reference format: no arguments provided")
+					return fmt.Errorf("invalid artifact reference format: no arguments provided")
 				}
 			}
 

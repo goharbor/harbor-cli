@@ -27,6 +27,12 @@ func DeleteTagsCmd() *cobra.Command {
 		Use:     "delete",
 		Short:   "Delete a tag of an artifact",
 		Example: `harbor artifact tags delete <project>/<repository>/<reference> <tag>`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 || len(args) == 2 {
+				return nil
+			}
+			return fmt.Errorf("requires either 0 arguments (interactive mode) or 2 arguments (<project>/<repository>/<reference> <tag>), got %d", len(args))
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var err error
 			var projectName, repoName, reference string
@@ -45,8 +51,14 @@ func DeleteTagsCmd() *cobra.Command {
 				}
 
 				repoName = prompt.GetRepoNameFromUser(projectName)
-				reference = prompt.GetReferenceFromUser(repoName, projectName)
-				tagName = prompt.GetTagFromUser(repoName, projectName, reference)
+				reference, err = prompt.GetReferenceFromUser(repoName, projectName)
+				if err != nil {
+					return fmt.Errorf("failed to get artifact reference: %v", utils.ParseHarborErrorMsg(err))
+				}
+				tagName, err = prompt.GetTagFromUser(repoName, projectName, reference)
+				if err != nil {
+					return fmt.Errorf("failed to get tag: %v", utils.ParseHarborErrorMsg(err))
+				}
 			}
 
 			err = api.DeleteTag(projectName, repoName, reference, tagName)

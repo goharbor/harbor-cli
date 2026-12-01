@@ -45,7 +45,7 @@ Examples:
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if projectID != -1 && projectName != "" {
-				return fmt.Errorf("Cannot specify both --project-id and --project-name flags")
+				return fmt.Errorf("cannot specify both --project-id and --project-name flags")
 			}
 
 			if projectID == -1 && projectName == "" {
@@ -75,7 +75,10 @@ Examples:
 					return fmt.Errorf("error retrieving retention policy ID: %w", err)
 				}
 			}
-			retentionIndex := prompt.GetRetentionTagRule(retentionID)
+			retentionIndex, err := prompt.GetRetentionTagRule(retentionID)
+			if err != nil {
+				return fmt.Errorf("failed to get retention rule: %w", err)
+			}
 			err = api.DeleteRetention(projectName, int(retentionIndex))
 			if err != nil {
 				return fmt.Errorf("%w", err)
