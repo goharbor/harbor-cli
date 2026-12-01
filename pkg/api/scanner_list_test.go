@@ -94,12 +94,12 @@ func TestListScannersFullLastPage(t *testing.T) {
 }
 
 func TestGetScannerByNameBeyondFirstPage(t *testing.T) {
-	serveScanners(t, 12)
+	serveScanners(t, 215)
 
-	reg, err := GetScannerByName("scanner-12")
+	reg, err := GetScannerByName("scanner-115")
 	require.NoError(t, err)
-	assert.Equal(t, "uuid-12", reg.UUID)
+	assert.Equal(t, "uuid-115", reg.UUID)
 
-	_, err = GetScannerByName("scanner-13")
+	_, err = GetScannerByName("scanner-216")
 	require.Error(t, err)
 }
