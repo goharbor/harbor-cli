@@ -15,8 +15,10 @@ package retention
 
 import (
 	"bytes"
+	"encoding/csv"
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/retention"
@@ -33,13 +35,60 @@ func sampleRetentionOK() retention.GetRetentionOK {
 			ID:        42,
 			Rules: []*models.RetentionRule{
 				{
+					ID:       101,
 					Action:   "retain",
 					Priority: 1,
 					Template: "always",
 				},
+				{
+					ID:       102,
+					Action:   "retain",
+					Priority: 2,
+					Disabled: true,
+					Template: "latestPushedK",
+					Params: map[string]interface{}{
+						"latestPushedK": 5,
+					},
+					ScopeSelectors: map[string][]models.RetentionSelector{
+						"repository": {
+							{
+								Decoration: "repoMatches",
+								Kind:       "doublestar",
+								Pattern:    "**",
+							},
+						},
+					},
+					TagSelectors: []*models.RetentionSelector{
+						{
+							Decoration: "matches",
+							Kind:       "doublestar",
+							Pattern:    "v*",
+						},
+					},
+				},
 			},
 		},
 	}
+}
+
+func captureStdout(t *testing.T, fn func() error) (string, error) {
+	t.Helper()
+	oldStdout := os.Stdout
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = w
+	defer func() {
+		os.Stdout = oldStdout
+	}()
+
+	runErr := fn()
+	_ = w.Close()
+
+	var buf bytes.Buffer
+	_, copyErr := io.Copy(&buf, r)
+	require.NoError(t, copyErr)
+	_ = r.Close()
+	return buf.String(), runErr
 }
 
 func TestListRetentionRulesCommand_ConflictingFlags(t *testing.T) {
@@ -85,11 +134,13 @@ func TestFormatRetentionRules(t *testing.T) {
 			},
 		},
 		{
-			name:        "CSV returns explicit unsupported error without panic",
+			name:        "CSV emits one row per rule and preserves params",
 			format:      "csv",
-			expectError: true,
+			expectError: false,
 			expectedTexts: []string{
-				"csv output is not supported for tag retention rules",
+				"policy_id,algorithm,id,priority,disabled,action,template,params,scope_selectors,tag_selectors",
+				"42,or,101,1,false,retain,always,,,",
+				`42,or,102,2,true,retain,latestPushedK,"{""latestPushedK"":5}"`,
 			},
 		},
 		{
@@ -104,15 +155,9 @@ func TestFormatRetentionRules(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			oldStdout := os.Stdout
-			r, w, _ := os.Pipe()
-			os.Stdout = w
-
-			err := formatRetentionRules(resp, tt.format)
-			_ = w.Close()
-			_, _ = io.Copy(&buf, r)
-			os.Stdout = oldStdout
+			output, err := captureStdout(t, func() error {
+				return formatRetentionRules(resp, tt.format)
+			})
 
 			if tt.expectError {
 				require.Error(t, err)
@@ -121,7 +166,6 @@ func TestFormatRetentionRules(t *testing.T) {
 				}
 			} else {
 				require.NoError(t, err)
-				output := buf.String()
 				// Verify Swagger envelope {"Payload": ...} is not present
 				assert.NotContains(t, output, `"Payload":`)
 				for _, text := range tt.expectedTexts {
@@ -130,6 +174,25 @@ func TestFormatRetentionRules(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("CSV handles empty rules and nil payload without panic", func(t *testing.T) {
+		for _, emptyResp := range []retention.GetRetentionOK{
+			{},
+			{Payload: &models.RetentionPolicy{ID: 42, Algorithm: "or"}},
+		} {
+			output, err := captureStdout(t, func() error {
+				return formatRetentionRules(emptyResp, "csv")
+			})
+			require.NoError(t, err)
+			records, parseErr := csv.NewReader(strings.NewReader(output)).ReadAll()
+			require.NoError(t, parseErr)
+			require.Len(t, records, 1)
+			assert.Equal(t, []string{
+				"policy_id", "algorithm", "id", "priority", "disabled",
+				"action", "template", "params", "scope_selectors", "tag_selectors",
+			}, records[0])
+		}
+	})
 }
 
 func TestListRetentionRulesCommand_Execution(t *testing.T) {
@@ -154,34 +217,56 @@ func TestListRetentionRulesCommand_Execution(t *testing.T) {
 	t.Run("execute with json format", func(t *testing.T) {
 		viper.Set("output-format", "json")
 
-		var buf bytes.Buffer
-		oldStdout := os.Stdout
-		r, w, _ := os.Pipe()
-		os.Stdout = w
-
-		cmd := ListRetentionRulesCommand()
-		cmd.SetArgs([]string{"--project-name", "my-project"})
-		err := cmd.Execute()
-
-		_ = w.Close()
-		_, _ = io.Copy(&buf, r)
-		os.Stdout = oldStdout
+		output, err := captureStdout(t, func() error {
+			cmd := ListRetentionRulesCommand()
+			cmd.SetArgs([]string{"--project-name", "my-project"})
+			return cmd.Execute()
+		})
 
 		require.NoError(t, err)
-		output := buf.String()
 		assert.Contains(t, output, `"algorithm": "or"`)
+		assert.Contains(t, output, `"latestPushedK": 5`)
 		assert.NotContains(t, output, `"Payload":`)
 	})
 
-	t.Run("execute with csv returns error", func(t *testing.T) {
+	t.Run("execute with yaml format", func(t *testing.T) {
+		viper.Set("output-format", "yaml")
+
+		output, err := captureStdout(t, func() error {
+			cmd := ListRetentionRulesCommand()
+			cmd.SetArgs([]string{"--project-name", "my-project"})
+			return cmd.Execute()
+		})
+
+		require.NoError(t, err)
+		assert.Contains(t, output, "algorithm: or")
+		assert.Contains(t, output, "latestPushedK: 5")
+	})
+
+	t.Run("execute with csv format emits one row per rule preserving params", func(t *testing.T) {
 		viper.Set("output-format", "csv")
 
-		cmd := ListRetentionRulesCommand()
-		cmd.SetArgs([]string{"--project-name", "my-project"})
-		err := cmd.Execute()
+		output, err := captureStdout(t, func() error {
+			cmd := ListRetentionRulesCommand()
+			cmd.SetArgs([]string{"--project-name", "my-project"})
+			return cmd.Execute()
+		})
 
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "csv output is not supported for tag retention rules")
+		require.NoError(t, err)
+		records, parseErr := csv.NewReader(strings.NewReader(output)).ReadAll()
+		require.NoError(t, parseErr)
+		require.Len(t, records, 3)
+		assert.Equal(t, []string{
+			"policy_id", "algorithm", "id", "priority", "disabled",
+			"action", "template", "params", "scope_selectors", "tag_selectors",
+		}, records[0])
+		assert.Equal(t, []string{"42", "or", "101", "1", "false", "retain", "always", "", "", ""}, records[1])
+		assert.Equal(t, []string{
+			"42", "or", "102", "2", "true", "retain", "latestPushedK",
+			`{"latestPushedK":5}`,
+			`{"repository":[{"decoration":"repoMatches","kind":"doublestar","pattern":"**"}]}`,
+			`[{"decoration":"matches","kind":"doublestar","pattern":"v*"}]`,
+		}, records[2])
 	})
 
 	t.Run("execute with invalid format returns error", func(t *testing.T) {
