@@ -91,11 +91,11 @@ func TestListWebhooksExactPageSize(t *testing.T) {
 }
 
 func TestGetWebhookIDFindsPolicyPastFirstPage(t *testing.T) {
-	newWebhookServer(t, 25)
+	newWebhookServer(t, 230)
 
-	id, err := GetWebhookID("library", "hook-25")
+	id, err := GetWebhookID("library", "hook-205")
 	require.NoError(t, err)
-	assert.Equal(t, int64(25), id)
+	assert.Equal(t, int64(205), id)
 
 	_, err = GetWebhookID("library", "missing")
 	require.Error(t, err)
