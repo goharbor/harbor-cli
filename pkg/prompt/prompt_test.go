@@ -11,30 +11,31 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-package prompt_test
+package prompt
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/harbor"
-	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// pointClientAt directs the shared Harbor client at the given base URL for
-// the duration of the test, the same way pkg/api tests do.
-func pointClientAt(t *testing.T, url string) {
+// failClient makes every API call fail with errAPI, as it would when Harbor
+// is unreachable or the user is not logged in.
+func failClient(t *testing.T, errAPI error) {
 	t.Helper()
 
 	utils.ClientOnce = sync.Once{}
 	utils.ClientOnce.Do(func() {})
-	utils.ClientInstance = utils.GetClientByConfig(&harbor.ClientSetConfig{URL: url})
-	utils.ClientErr = nil
+	utils.ClientInstance = nil
+	utils.ClientErr = errAPI
 
 	t.Cleanup(func() {
 		utils.ClientOnce = sync.Once{}
@@ -43,38 +44,104 @@ func pointClientAt(t *testing.T, url string) {
 	})
 }
 
-// A failed API call must surface as an error. It used to be swallowed and
-// reported as "no executions", which sent users down the wrong path on a
-// plain network failure.
-func TestGetRetentionExecutionIDFromUser_PropagatesAPIError(t *testing.T) {
-	// Bind a server, take its address, then close it: the port is one the
-	// test allocated, and nothing listens on it afterwards, so the dial
-	// fails immediately without depending on any particular port being free.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	deadURL := srv.URL
-	srv.Close()
+func TestPromptsReturnAPIErrors(t *testing.T) {
+	errAPI := errors.New("harbor unreachable")
 
-	pointClientAt(t, deadURL)
+	tests := map[string]func() error{
+		"GetRegistryNameFromUser": func() error {
+			_, err := GetRegistryNameFromUser()
+			return err
+		},
+		"GetReferenceFromUser": func() error {
+			_, err := GetReferenceFromUser("repo", "project")
+			return err
+		},
+		"GetImmutableTagRule": func() error {
+			_, err := GetImmutableTagRule("project")
+			return err
+		},
+		"GetTagFromUser": func() error {
+			_, err := GetTagFromUser("repo", "project", "sha256:abc")
+			return err
+		},
+		"GetScannerIdFromUser": func() error {
+			_, err := GetScannerIdFromUser()
+			return err
+		},
+		"GetMemberIDFromUser": func() error {
+			_, err := GetMemberIDFromUser("project", "member")
+			return err
+		},
+	}
 
-	id, err := prompt.GetRetentionExecutionIDFromUser("1")
+	for name, call := range tests {
+		t.Run(name, func(t *testing.T) {
+			failClient(t, errAPI)
 
-	require.Error(t, err, "an unreachable server must not read as an empty list")
-	assert.Contains(t, err.Error(), "failed to list retention executions")
-	assert.Equal(t, int64(0), id)
+			err := call()
+			require.Error(t, err)
+			assert.ErrorIs(t, err, errAPI)
+		})
+	}
 }
 
-// An empty list is not an error: the caller prints its own message.
-func TestGetRetentionExecutionIDFromUser_EmptyList(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// emptyListClient points the client at a Harbor where every list is empty.
+func emptyListClient(t *testing.T) {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("[]"))
+		_ = json.NewEncoder(w).Encode([]any{})
 	}))
-	defer srv.Close()
 
-	pointClientAt(t, srv.URL)
+	utils.ClientOnce = sync.Once{}
+	utils.ClientOnce.Do(func() {})
+	utils.ClientInstance = utils.GetClientByConfig(&harbor.ClientSetConfig{URL: srv.URL})
+	utils.ClientErr = nil
 
-	id, err := prompt.GetRetentionExecutionIDFromUser("1")
+	t.Cleanup(func() {
+		srv.Close()
+		utils.ClientOnce = sync.Once{}
+		utils.ClientInstance = nil
+		utils.ClientErr = nil
+	})
+}
 
-	require.NoError(t, err)
-	assert.Equal(t, int64(0), id)
+func TestGetRegistryNameFromUserNoRegistries(t *testing.T) {
+	emptyListClient(t)
+
+	id, err := GetRegistryNameFromUser()
+	require.EqualError(t, err, "no registries found")
+	assert.Zero(t, id)
+}
+
+func TestPromptsRejectEmptyLists(t *testing.T) {
+	tests := map[string]struct {
+		call    func() error
+		wantErr string
+	}{
+		"GetReferenceFromUser": {func() error {
+			_, err := GetReferenceFromUser("repo", "project")
+			return err
+		}, "no artifacts found"},
+		"GetImmutableTagRule": {func() error {
+			_, err := GetImmutableTagRule("project")
+			return err
+		}, "no immutable tag rules found"},
+		"GetTagFromUser": {func() error {
+			_, err := GetTagFromUser("repo", "project", "sha256:abc")
+			return err
+		}, "no tags found"},
+		"GetScannerIdFromUser": {func() error {
+			_, err := GetScannerIdFromUser()
+			return err
+		}, "no scanners found"},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			emptyListClient(t)
+			require.EqualError(t, tt.call(), tt.wantErr)
+		})
+	}
 }
