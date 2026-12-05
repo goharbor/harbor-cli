@@ -77,7 +77,7 @@ func PrintPayloadInCSVFormat(payload any) {
 
 func ParseProjectRepo(projectRepo string) (project, repo string, err error) {
 	split := strings.SplitN(projectRepo, "/", 2) // splits only at first slash
-	if len(split) != 2 {
+	if len(split) != 2 || split[0] == "" || split[1] == "" {
 		return "", "", fmt.Errorf("invalid project/repository format: %s", projectRepo)
 	}
 	return split[0], split[1], nil
@@ -102,14 +102,14 @@ func ParseProjectRepoReference(projectRepoReference string) (project, repo, refe
 	}
 
 	projectRepoParts := strings.SplitN(repoPath, "/", 2)
-	if len(projectRepoParts) != 2 {
+	if len(projectRepoParts) != 2 || projectRepoParts[0] == "" || projectRepoParts[1] == "" || ref == "" {
 		return "", "", "", fmt.Errorf("invalid format, expected <project>/<repository>:<tag> or <project>/<repository>@<digest>, got: %s", projectRepoReference)
 	}
 
 	project = projectRepoParts[0]
 	repo = projectRepoParts[1]
 
-	return project, repo, ref, err
+	return project, repo, ref, nil
 }
 
 func SanitizeServerAddress(server string) string {
