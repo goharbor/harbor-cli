@@ -33,7 +33,7 @@ var (
 )
 
 type PrettyHandler struct {
-	mu       sync.Mutex
+	mu       *sync.Mutex
 	out      io.Writer
 	level    slog.Leveler
 	preAttrs []slog.Attr // retained from WithAttrs calls
@@ -41,19 +41,28 @@ type PrettyHandler struct {
 }
 
 func NewPrettyHandler(out io.Writer, level slog.Leveler) *PrettyHandler {
+	if level == nil {
+		level = slog.LevelInfo
+	}
 	return &PrettyHandler{
+		mu:    &sync.Mutex{},
 		out:   out,
 		level: level,
 	}
 }
 
 func (h *PrettyHandler) Enabled(_ context.Context, level slog.Level) bool {
+	if h.level == nil {
+		return level >= slog.LevelInfo
+	}
 	return level >= h.level.Level()
 }
 
 func (h *PrettyHandler) Handle(_ context.Context, r slog.Record) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	if h.mu != nil {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+	}
 
 	timestamp := r.Time.Format("15:04:05")
 	level := formatLevel(r.Level)
@@ -109,11 +118,17 @@ func (h *PrettyHandler) qualifiedKey(key string) string {
 }
 
 func (h *PrettyHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	if len(attrs) == 0 {
+		return h
+	}
 	newPreAttrs := make([]slog.Attr, len(h.preAttrs)+len(attrs))
 	copy(newPreAttrs, h.preAttrs)
 	copy(newPreAttrs[len(h.preAttrs):], attrs)
 
 	return &PrettyHandler{
+		mu:       h.mu,
+		out:      h.out,
+		level:    h.level,
 		preAttrs: newPreAttrs,
 		groups:   h.groups,
 	}
@@ -128,6 +143,9 @@ func (h *PrettyHandler) WithGroup(name string) slog.Handler {
 	newGroups[len(h.groups)] = name
 
 	return &PrettyHandler{
+		mu:       h.mu,
+		out:      h.out,
+		level:    h.level,
 		preAttrs: h.preAttrs,
 		groups:   newGroups,
 	}
