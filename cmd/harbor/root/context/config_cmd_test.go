@@ -415,3 +415,14 @@ func Test_ContextDeleteCmd_Current_Flag_With_Item_Failure(t *testing.T) {
 	err := rootCmd.Execute()
 	assert.Error(t, err, "Expected an error when specifying both --current and an item")
 }
+
+func Test_ContextSwitchCmd_NoContexts(t *testing.T) {
+	tempDir := t.TempDir()
+	data := helpers.Initialize(t, tempDir)
+	defer helpers.ConfigCleanup(t, data)
+	helpers.SetMockKeyring(t)
+	rootCmd := root.RootCmd()
+	rootCmd.SetArgs([]string{"context", "switch"})
+	err := rootCmd.Execute()
+	assert.ErrorContains(t, err, "no contexts found")
+}
