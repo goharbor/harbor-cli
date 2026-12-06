@@ -15,13 +15,13 @@ package create
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/huh"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/utils"
-	log "github.com/sirupsen/logrus"
 )
 
 // struct to hold registry options
@@ -30,8 +30,18 @@ type RegistryOption struct {
 	Name string
 }
 
-func CreateRegistryView(createView *api.CreateRegView) {
-	registries, _ := api.GetRegistryProviders()
+// getRegistryProviders fetches the registry provider types; it is a variable
+// so tests can replace it.
+var getRegistryProviders = api.GetRegistryProviders
+
+func CreateRegistryView(createView *api.CreateRegView) error {
+	registries, err := getRegistryProviders()
+	if err != nil {
+		return fmt.Errorf("failed to get registry providers: %w", err)
+	}
+	if len(registries) == 0 {
+		return errors.New("no registry providers available")
+	}
 
 	// Initialize a slice to hold registry options
 	var registryOptions []RegistryOption
@@ -56,7 +66,7 @@ func CreateRegistryView(createView *api.CreateRegView) {
 	}
 
 	theme := huh.ThemeCharm()
-	err := huh.NewForm(
+	err = huh.NewForm(
 		huh.NewGroup(
 			huh.NewSelect[string]().
 				Title("Select a Registry Provider").
@@ -112,7 +122,5 @@ func CreateRegistryView(createView *api.CreateRegView) {
 				Negative("no"),
 		),
 	).WithTheme(theme).Run()
-	if err != nil {
-		log.Fatal(err)
-	}
+	return err
 }
