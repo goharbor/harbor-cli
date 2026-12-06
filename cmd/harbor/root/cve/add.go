@@ -15,11 +15,14 @@ package cve
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/views/cveallowlist/update"
 	"github.com/spf13/cobra"
 )
+
+var updateSystemCve = api.UpdateSystemCve
 
 func AddCveAllowlistCommand() *cobra.Command {
 	var opts update.UpdateView
@@ -29,6 +32,13 @@ func AddCveAllowlistCommand() *cobra.Command {
 		Short: "Add cve allowlist",
 		Long:  "Create allowlist of CVEs to ignore during vulnerability scanning",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("cveid") && strings.TrimSpace(opts.CveId) == "" {
+				return fmt.Errorf("--cveid cannot be empty")
+			}
+			if !opts.IsExpire && strings.TrimSpace(opts.ExpireDate) != "" {
+				return fmt.Errorf("--isexpire must be set when --expiredate is provided")
+			}
+
 			var err error
 			updateView := &update.UpdateView{
 				CveId:      opts.CveId,
@@ -36,7 +46,14 @@ func AddCveAllowlistCommand() *cobra.Command {
 				ExpireDate: opts.ExpireDate,
 			}
 
-			err = updatecveView(updateView)
+			if strings.TrimSpace(opts.CveId) != "" {
+				if opts.IsExpire && strings.TrimSpace(opts.ExpireDate) == "" {
+					return fmt.Errorf("--expiredate is required when --isexpire is set")
+				}
+				err = updateSystemCve(*updateView)
+			} else {
+				err = updatecveView(updateView)
+			}
 			if err != nil {
 				return fmt.Errorf("failed to add cveallowlist: %v", err)
 			}
@@ -57,6 +74,8 @@ func updatecveView(updateView *update.UpdateView) error {
 		updateView = &update.UpdateView{}
 	}
 
-	update.UpdateCveView(updateView)
-	return api.UpdateSystemCve(*updateView)
+	if err := update.UpdateCveView(updateView); err != nil {
+		return err
+	}
+	return updateSystemCve(*updateView)
 }
