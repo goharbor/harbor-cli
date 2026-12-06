@@ -34,3 +34,15 @@ func TestCreateRegistryViewReturnsProviderError(t *testing.T) {
 	err := CreateRegistryView(&api.CreateRegView{})
 	require.ErrorIs(t, err, want)
 }
+
+// TestCreateRegistryViewReturnsEmptyProvidersError verifies that an empty
+// provider list without an API error returns an error instead of opening an
+// empty huh select field.
+func TestCreateRegistryViewReturnsEmptyProvidersError(t *testing.T) {
+	orig := getRegistryProviders
+	getRegistryProviders = func() ([]string, error) { return []string{}, nil }
+	t.Cleanup(func() { getRegistryProviders = orig })
+
+	err := CreateRegistryView(&api.CreateRegView{})
+	require.ErrorContains(t, err, "no registry providers")
+}

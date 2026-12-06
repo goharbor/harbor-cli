@@ -22,7 +22,6 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/utils"
-	log "github.com/sirupsen/logrus"
 )
 
 // struct to hold registry options
@@ -39,6 +38,9 @@ func CreateRegistryView(createView *api.CreateRegView) error {
 	registries, err := getRegistryProviders()
 	if err != nil {
 		return fmt.Errorf("failed to get registry providers: %w", err)
+	}
+	if len(registries) == 0 {
+		return errors.New("no registry providers available")
 	}
 
 	// Initialize a slice to hold registry options
@@ -120,8 +122,5 @@ func CreateRegistryView(createView *api.CreateRegView) error {
 				Negative("no"),
 		),
 	).WithTheme(theme).Run()
-	if err != nil {
-		log.Fatal(err)
-	}
-	return nil
+	return err
 }
