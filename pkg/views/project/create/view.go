@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/huh"
@@ -51,25 +52,60 @@ func getRegistryList() (*registry.ListRegistriesOK, error) {
 	return response, nil
 }
 
-func CreateProjectView(createView *CreateView) error {
-	theme := huh.ThemeCharm()
-	// I want it to be a map of registry ID to registry name
-	registries, err := getRegistryList()
+func buildRegistrySelectOptions(registries *registry.ListRegistriesOK) []huh.Option[string] {
+	options := make([]huh.Option[string], 0)
+	if registries == nil {
+		return options
+	}
+	for _, reg := range registries.Payload {
+		if reg == nil {
+			continue
+		}
+		regID := fmt.Sprintf("%d", reg.ID)
+		label := fmt.Sprintf("%s (%s)", reg.Name, reg.URL)
+		options = append(options, huh.NewOption(label, regID))
+	}
+	return options
+}
+
+func loadRegistrySelectOptions(fetch func() (*registry.ListRegistriesOK, error)) ([]huh.Option[string], error) {
+	registries, err := fetch()
 	if err != nil {
-		return err
+		log.Warnf("failed to load registries: %v", err)
+		return make([]huh.Option[string], 0), err
 	}
-	registryOptions := map[string]string{}
-	for _, registry := range registries.Payload {
-		regiId := fmt.Sprintf("%d", registry.ID)
-		registryOptions[regiId] = fmt.Sprintf("%s (%s)", registry.Name, registry.URL)
-	}
+	return buildRegistrySelectOptions(registries), nil
+}
 
-	var registrySelectOptions []huh.Option[string]
-	for id, name := range registryOptions {
-		registrySelectOptions = append(registrySelectOptions, huh.NewOption(name, id))
+func validateProxyCacheSelection(createView *CreateView, regErr error) error {
+	if createView == nil {
+		return errors.New("project view cannot be nil")
 	}
+	if !createView.ProxyCache {
+		return nil
+	}
+	trimmedID := strings.TrimSpace(createView.RegistryID)
+	if trimmedID == "" {
+		if regErr != nil {
+			return fmt.Errorf("cannot create proxy cache project without registry list: %w", regErr)
+		}
+		return errors.New("proxy cache selected, but no registries are available")
+	}
+	id, err := strconv.ParseInt(trimmedID, 10, 64)
+	if err != nil || id <= 0 {
+		return errors.New("registry ID must be a positive integer")
+	}
+	return nil
+}
 
-	err = huh.NewForm(
+func CreateProjectView(createView *CreateView) error {
+	if createView == nil {
+		return errors.New("project view cannot be nil")
+	}
+	theme := huh.ThemeCharm()
+	registrySelectOptions, regErr := loadRegistrySelectOptions(getRegistryList)
+
+	err := huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
 				Title("Project Name").
@@ -120,12 +156,12 @@ func CreateProjectView(createView *CreateView) error {
 				Value(&createView.RegistryID).
 				Options(registrySelectOptions...),
 		).WithHideFunc(func() bool {
-			return !createView.ProxyCache || len(registryOptions) == 0
+			return !createView.ProxyCache || len(registrySelectOptions) == 0
 		}),
 	).WithTheme(theme).Run()
 
 	if err != nil {
 		return err
 	}
-	return nil
+	return validateProxyCacheSelection(createView, regErr)
 }
