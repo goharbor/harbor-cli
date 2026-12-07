@@ -22,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	v2client "github.com/goharbor/go-client/pkg/sdk/v2.0/client"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
@@ -167,5 +168,111 @@ func TestMemberDeleteAllPagination(t *testing.T) {
 				assert.Equal(t, wantPages, pages)
 			})
 		}
+	}
+}
+
+func TestMemberDeleteAllLimitsConcurrentRequests(t *testing.T) {
+	for _, failDeletes := range []bool{false, true} {
+		t.Run(fmt.Sprintf("deletion errors=%t", failDeletes), func(t *testing.T) {
+			const total, limit = 201, 5
+			var mu sync.Mutex
+			active, peak := 0, 0
+			attempts := make(map[int]int)
+			started := make(chan struct{}, total)
+			release := make(chan struct{})
+			var releaseOnce sync.Once
+			transport := memberPaginationTransport(func(r *http.Request) (*http.Response, error) {
+				status, body := http.StatusOK, ""
+				if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/members") {
+					page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+					size, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
+					if page < 1 {
+						page = 1
+					}
+					if size < 1 {
+						size = 10
+					}
+					rows := []*models.ProjectMemberEntity{}
+					for id := (page-1)*size + 1; id <= min(page*size, total); id++ {
+						rows = append(rows, &models.ProjectMemberEntity{ID: int64(id)})
+					}
+					raw, err := json.Marshal(rows)
+					if err != nil {
+						return nil, err
+					}
+					body = string(raw)
+				} else if r.Method == http.MethodDelete {
+					id, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v2.0/projects/demo/members/"))
+					if err != nil {
+						return nil, err
+					}
+					mu.Lock()
+					attempts[id]++
+					active++
+					peak = max(peak, active)
+					mu.Unlock()
+					started <- struct{}{}
+					<-release
+					mu.Lock()
+					active--
+					mu.Unlock()
+					if failDeletes && (id == 3 || id == 7) {
+						status, body = http.StatusForbidden, `{"errors":[{"code":"FORBIDDEN","message":"member deletion denied"}]}`
+					}
+				} else {
+					body = `{"project_id":42,"name":"demo"}`
+				}
+				return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+			})
+			utils.ClientOnce = sync.Once{}
+			utils.ClientOnce.Do(func() {})
+			utils.ClientInstance = v2client.New(v2client.Config{Transport: transport})
+			utils.ClientErr = nil
+			result := make(chan error, 1)
+			finished := make(chan struct{})
+			cmd := member.DeleteMemberCommand()
+			cmd.SetArgs([]string{"demo", "--all"})
+			cmd.SilenceUsage = true
+			cmd.SilenceErrors = true
+			go func() { result <- cmd.Execute(); close(finished) }()
+			t.Cleanup(func() {
+				releaseOnce.Do(func() { close(release) })
+				<-finished
+				utils.ClientOnce = sync.Once{}
+				utils.ClientInstance = nil
+				utils.ClientErr = nil
+			})
+			deadline := time.After(5 * time.Second)
+			for range limit {
+				select {
+				case <-started:
+				case <-deadline:
+					t.Fatal("timed out waiting for deletion workers")
+				}
+			}
+			// Hold the first requests open to expose any additional workers.
+			select {
+			case <-started:
+				t.Error("more than five delete requests started concurrently")
+			case <-time.After(100 * time.Millisecond):
+			}
+			releaseOnce.Do(func() { close(release) })
+			select {
+			case err := <-result:
+				if failDeletes {
+					require.ErrorContains(t, err, "failed to delete 2 member(s)")
+				} else {
+					require.NoError(t, err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("bulk deletion did not finish")
+			}
+			<-finished
+			assert.LessOrEqual(t, peak, limit)
+			assert.Len(t, attempts, total, "attempt every member even after deletion errors")
+			for id := 1; id <= total; id++ {
+				assert.Equal(t, 1, attempts[id], "membership %d", id)
+			}
+		})
 	}
 }

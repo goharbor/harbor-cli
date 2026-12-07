@@ -137,17 +137,24 @@ func DeleteAllMember(projectName string, xIsResourceName bool) error {
 	}
 
 	errChan := make(chan error, length)
+	memberIDs := make(chan int64)
+	const maxConcurrentDeletes = 5
 
-	for _, member := range response.Payload {
+	for range min(length, maxConcurrentDeletes) {
 		wg.Add(1)
-		go func(memberID int64) {
+		go func() {
 			defer wg.Done()
-			err := deleteMemberFunc(projectName, memberID, xIsResourceName)
-			if err != nil {
-				errChan <- err
+			for memberID := range memberIDs {
+				if err := deleteMemberFunc(projectName, memberID, xIsResourceName); err != nil {
+					errChan <- err
+				}
 			}
-		}(member.ID)
+		}()
 	}
+	for _, member := range response.Payload {
+		memberIDs <- member.ID
+	}
+	close(memberIDs)
 
 	// Wait for all goroutines to finish then close the channel
 	go func() {
