@@ -101,7 +101,7 @@ func CreateMember(opts create.CreateView) error {
 func DeleteAllMember(projectName string, xIsResourceName bool) error {
 	var wg sync.WaitGroup
 
-	response, err := listMembersFunc(projectName, "", true)
+	response, err := listMembersFunc(projectName, "", xIsResourceName)
 	if err != nil {
 		return fmt.Errorf("failed to list members: %w", err)
 	}
@@ -169,7 +169,7 @@ func DeleteMemberByUsername(projectName string, username string, xIsResourceName
 		return err
 	}
 
-	members, err := ListMembers(projectName, username, true)
+	members, err := ListMembers(projectName, username, xIsResourceName)
 	if err != nil {
 		return err
 	}
