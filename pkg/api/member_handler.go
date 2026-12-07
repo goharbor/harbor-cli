@@ -27,8 +27,9 @@ import (
 
 // Function variables for testing - these can be swapped in tests
 var (
-	listMembersFunc  = ListMembers
-	deleteMemberFunc = DeleteMember
+	listMembersFunc    = ListMembers
+	listAllMembersFunc = listAllMembers
+	deleteMemberFunc   = DeleteMember
 )
 
 // View a Member in a project
@@ -98,10 +99,33 @@ func CreateMember(opts create.CreateView) error {
 	return nil
 }
 
+// listAllMembers collects every page before deletion can change page offsets.
+func listAllMembers(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
+	pageSize := utils.MaxPageSize
+	result := &member.ListProjectMembersOK{}
+	for page := int64(1); ; page++ {
+		response, err := ListMember(ListMemberOptions{
+			ProjectNameOrID: projectNameOrID,
+			EntityName:      memberName,
+			XIsResourceName: isName,
+			Page:            page,
+			PageSize:        pageSize,
+		})
+		if err != nil {
+			return nil, err
+		}
+		result.Payload = append(result.Payload, response.Payload...)
+		if int64(len(response.Payload)) < pageSize {
+			result.XTotalCount = int64(len(result.Payload))
+			return result, nil
+		}
+	}
+}
+
 func DeleteAllMember(projectName string, xIsResourceName bool) error {
 	var wg sync.WaitGroup
 
-	response, err := listMembersFunc(projectName, "", true)
+	response, err := listAllMembersFunc(projectName, "", true)
 	if err != nil {
 		return fmt.Errorf("failed to list members: %w", err)
 	}
@@ -113,17 +137,24 @@ func DeleteAllMember(projectName string, xIsResourceName bool) error {
 	}
 
 	errChan := make(chan error, length)
+	memberIDs := make(chan int64)
+	const maxConcurrentDeletes = 5
 
-	for _, member := range response.Payload {
+	for range min(length, maxConcurrentDeletes) {
 		wg.Add(1)
-		go func(memberID int64) {
+		go func() {
 			defer wg.Done()
-			err := deleteMemberFunc(projectName, memberID, xIsResourceName)
-			if err != nil {
-				errChan <- err
+			for memberID := range memberIDs {
+				if err := deleteMemberFunc(projectName, memberID, xIsResourceName); err != nil {
+					errChan <- err
+				}
 			}
-		}(member.ID)
+		}()
 	}
+	for _, member := range response.Payload {
+		memberIDs <- member.ID
+	}
+	close(memberIDs)
 
 	// Wait for all goroutines to finish then close the channel
 	go func() {
