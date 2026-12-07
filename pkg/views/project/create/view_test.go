@@ -127,6 +127,42 @@ func TestValidateProxyCacheSelection(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	t.Run("rejects zero registry ID when proxy cache is enabled", func(t *testing.T) {
+		view := &CreateView{
+			ProjectName:  "my-proxy",
+			StorageLimit: "-1",
+			ProxyCache:   true,
+			RegistryID:   "0",
+		}
+
+		err := validateProxyCacheSelection(view, nil)
+		require.Error(t, err)
+	})
+
+	t.Run("rejects negative registry ID when proxy cache is enabled", func(t *testing.T) {
+		view := &CreateView{
+			ProjectName:  "my-proxy",
+			StorageLimit: "-1",
+			ProxyCache:   true,
+			RegistryID:   "-1",
+		}
+
+		err := validateProxyCacheSelection(view, nil)
+		require.Error(t, err)
+	})
+
+	t.Run("rejects malformed registry ID when proxy cache is enabled", func(t *testing.T) {
+		view := &CreateView{
+			ProjectName:  "my-proxy",
+			StorageLimit: "-1",
+			ProxyCache:   true,
+			RegistryID:   "abc",
+		}
+
+		err := validateProxyCacheSelection(view, nil)
+		require.Error(t, err)
+	})
+
 	t.Run("rejects nil view", func(t *testing.T) {
 		err := validateProxyCacheSelection(nil, nil)
 		require.Error(t, err)

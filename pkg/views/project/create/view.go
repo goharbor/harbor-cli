@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/huh"
@@ -80,11 +81,19 @@ func validateProxyCacheSelection(createView *CreateView, regErr error) error {
 	if createView == nil {
 		return errors.New("project view cannot be nil")
 	}
-	if createView.ProxyCache && strings.TrimSpace(createView.RegistryID) == "" {
+	if !createView.ProxyCache {
+		return nil
+	}
+	trimmedID := strings.TrimSpace(createView.RegistryID)
+	if trimmedID == "" {
 		if regErr != nil {
 			return fmt.Errorf("cannot create proxy cache project without registry list: %w", regErr)
 		}
 		return errors.New("proxy cache selected, but no registries are available")
+	}
+	id, err := strconv.ParseInt(trimmedID, 10, 64)
+	if err != nil || id <= 0 {
+		return errors.New("registry ID must be a positive integer")
 	}
 	return nil
 }
