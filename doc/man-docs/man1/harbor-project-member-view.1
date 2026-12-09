@@ -2,15 +2,15 @@
 .TH "HARBOR" "1"  "Harbor Community" "Harbor User Manuals"
 
 .SH NAME
-harbor-project-member-view - get project member by ID or name
+harbor-project-member-view - view member in a project
 
 
 .SH SYNOPSIS
-\fBharbor project member view [ProjectName Or ID] [member ID] [flags]\fP
+\fBharbor project member view [projectName] [memberID] [flags]\fP
 
 
 .SH DESCRIPTION
-get member details by MemberID
+view member details in a project by member ID
 
 
 .SH OPTIONS
@@ -18,12 +18,12 @@ get member details by MemberID
 	help for view
 
 .PP
-\fB--id\fP=0
-	Member ID
+\fB--id\fP[=false]
+	parses projectName as an ID
 
 .PP
-\fB-p\fP, \fB--projectname\fP=""
-	Project Name
+\fB--wide\fP[=false]
+	show extended member details
 
 
 .SH OPTIONS INHERITED FROM PARENT COMMANDS
@@ -31,8 +31,12 @@ get member details by MemberID
 	config file (default is $HOME/.config/harbor-cli/config.yaml)
 
 .PP
+\fB-l\fP, \fB--log-format\fP="text"
+	Output format for logging. One of: json|text
+
+.PP
 \fB-o\fP, \fB--output-format\fP=""
-	Output format. One of: json|yaml
+	Output format. One of: json|yaml|csv
 
 .PP
 \fB-v\fP, \fB--verbose\fP[=false]
@@ -41,7 +45,8 @@ get member details by MemberID
 
 .SH EXAMPLE
 .EX
-  harbor project member view my-project [memberID]
+  harbor project member view my-project 5
+  harbor project member view my-project --wide
 .EE
 
 
