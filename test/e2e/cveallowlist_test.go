@@ -49,6 +49,39 @@ func preserveSystemCVEAllowlist(t *testing.T) {
 	})
 }
 
+func Test_CVEAllowlist_Add_KeepsExisting(t *testing.T) {
+	const existingID = "CVE-2026-1247"
+	const newID = "CVE-2026-1248"
+
+	loginAndReload(t)
+	preserveSystemCVEAllowlist(t)
+
+	doJSON(t, http.MethodPut, systemCVEAllowlistPath, map[string]any{
+		"items": []map[string]string{{"cve_id": existingID}},
+	}, nil)
+
+	require.NoError(t, api.UpdateSystemCve(update.UpdateView{CveId: newID}))
+
+	var got cveAllowlist
+	doJSON(t, http.MethodGet, systemCVEAllowlistPath, nil, &got)
+	assert.ElementsMatch(t, []string{existingID, newID}, allowlistIDs(got))
+
+	// Adding an ID that is already allowed must not fail or duplicate it.
+	require.NoError(t, api.UpdateSystemCve(update.UpdateView{CveId: existingID}))
+
+	got = cveAllowlist{}
+	doJSON(t, http.MethodGet, systemCVEAllowlistPath, nil, &got)
+	assert.ElementsMatch(t, []string{existingID, newID}, allowlistIDs(got))
+}
+
+func allowlistIDs(l cveAllowlist) []string {
+	ids := make([]string, 0, len(l.Items))
+	for _, item := range l.Items {
+		ids = append(ids, item.CVEID)
+	}
+	return ids
+}
+
 func Test_CVEAllowlist_Add_ExpireDate(t *testing.T) {
 	const cveID = "CVE-2026-1142"
 

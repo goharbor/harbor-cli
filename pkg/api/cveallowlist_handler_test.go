@@ -17,9 +17,40 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMergeAllowlistItems(t *testing.T) {
+	existing := []*models.CVEAllowlistItem{{CVEID: "CVE-2024-0001"}, {CVEID: "CVE-2024-0002"}}
+
+	tests := []struct {
+		name     string
+		existing []*models.CVEAllowlistItem
+		ids      string
+		want     []string
+	}{
+		{name: "appends to existing", existing: existing, ids: "CVE-2024-0003", want: []string{"CVE-2024-0001", "CVE-2024-0002", "CVE-2024-0003"}},
+		{name: "empty existing list", existing: nil, ids: "CVE-2024-0003", want: []string{"CVE-2024-0003"}},
+		{name: "skips ID already in the list", existing: existing, ids: "CVE-2024-0002,CVE-2024-0003", want: []string{"CVE-2024-0001", "CVE-2024-0002", "CVE-2024-0003"}},
+		{name: "skips ID repeated in the input", existing: nil, ids: "CVE-2024-0003,CVE-2024-0003", want: []string{"CVE-2024-0003"}},
+		{name: "trims whitespace", existing: existing, ids: " CVE-2024-0003 , CVE-2024-0001", want: []string{"CVE-2024-0001", "CVE-2024-0002", "CVE-2024-0003"}},
+		{name: "skips blank IDs", existing: nil, ids: "CVE-2024-0003,, ,", want: []string{"CVE-2024-0003"}},
+		{name: "skips nil existing items", existing: []*models.CVEAllowlistItem{nil, {CVEID: "CVE-2024-0001"}}, ids: "", want: []string{"CVE-2024-0001"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := mergeAllowlistItems(tt.existing, tt.ids)
+			ids := make([]string, 0, len(got))
+			for _, item := range got {
+				ids = append(ids, item.CVEID)
+			}
+			assert.Equal(t, tt.want, ids)
+		})
+	}
+}
 
 func TestParseExpireDate(t *testing.T) {
 	leapDay := time.Date(2028, time.February, 29, 0, 0, 0, 0, time.UTC).Unix()
