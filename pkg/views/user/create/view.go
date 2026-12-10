@@ -100,7 +100,8 @@ func CreateUserView(createView *CreateView) {
 				}),
 			huh.NewInput().
 				Title("Comment (optional)").
-				Value(&createView.Comment),
+				Value(&createView.Comment).
+				Validate(utils.ValidateComment),
 		),
 	).WithTheme(theme).Run()
 
