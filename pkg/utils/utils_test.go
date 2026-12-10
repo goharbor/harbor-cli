@@ -54,6 +54,12 @@ func Test_ParseProjectRepoReference(t *testing.T) {
 		{"project/repo", "project", "repo", "", true},
 		{"project/repo/reference", "project", "repo/reference", "", true},
 		{"bad-format", "", "", "", true},
+		{"/repo:tag", "", "", "", true},
+		{"project/:tag", "", "", "", true},
+		{"project/repo:", "", "", "", true},
+		{"project/repo@", "", "", "", true},
+		{"/repo@sha256:1234567890abcdef", "", "", "", true},
+		{"/:", "", "", "", true},
 	}
 
 	for _, tc := range tests {
@@ -83,6 +89,9 @@ func Test_ParseProjectRepo(t *testing.T) {
 		{"project/repo/reference", "project", "repo/reference", false},
 		{"project/repo", "project", "repo", false},
 		{"bad-format", "", "", true},
+		{"/repo", "", "", true},
+		{"project/", "", "", true},
+		{"/", "", "", true},
 	}
 
 	for _, tc := range tests {
