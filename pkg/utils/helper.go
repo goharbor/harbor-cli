@@ -109,7 +109,7 @@ const MaxUserCommentLength = 30
 // ValidateComment checks that a user comment fits Harbor's length limit.
 func ValidateComment(comment string) error {
 	if len(comment) > MaxUserCommentLength {
-		return fmt.Errorf("comment must be at most %d characters", MaxUserCommentLength)
+		return fmt.Errorf("comment must be at most %d bytes", MaxUserCommentLength)
 	}
 	return nil
 }

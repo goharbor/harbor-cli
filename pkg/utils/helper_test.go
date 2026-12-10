@@ -76,7 +76,10 @@ func TestValidateUserName(t *testing.T) {
 func TestValidateComment(t *testing.T) {
 	assert.NoError(t, utils.ValidateComment(""))
 	assert.NoError(t, utils.ValidateComment(strings.Repeat("x", 30)))
-	assert.EqualError(t, utils.ValidateComment(strings.Repeat("x", 31)), "comment must be at most 30 characters")
+	assert.EqualError(t, utils.ValidateComment(strings.Repeat("x", 31)), "comment must be at most 30 bytes")
+	// Harbor counts bytes, so 16 two-byte characters (32 bytes) are too long.
+	assert.NoError(t, utils.ValidateComment(strings.Repeat("é", 15)))
+	assert.Error(t, utils.ValidateComment(strings.Repeat("é", 16)))
 }
 
 func TestValidateEmail(t *testing.T) {
