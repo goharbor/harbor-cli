@@ -76,3 +76,41 @@ func TestRetentionList(t *testing.T) {
 		}
 	})
 }
+
+func TestFormatParams(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    map[string]interface{}
+		expected string
+	}{
+		{
+			name:     "empty map",
+			input:    map[string]interface{}{},
+			expected: "",
+		},
+		{
+			name:     "single key-value",
+			input:    map[string]interface{}{"latestPushedK": 5},
+			expected: "latestPushedK: 5",
+		},
+		{
+			name:     "multiple key-values",
+			input:    map[string]interface{}{"latestPushedK": 5, "nDaysSinceLastPush": 30},
+			expected: "latestPushedK: 5, nDaysSinceLastPush: 30",
+		},
+		{
+			name:     "string values",
+			input:    map[string]interface{}{"template": "always"},
+			expected: "template: always",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := formatParams(tt.input)
+			if result != tt.expected {
+				t.Errorf("formatParams() = %q, want %q", result, tt.expected)
+			}
+		})
+	}
+}
