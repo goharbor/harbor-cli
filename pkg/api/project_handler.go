@@ -43,9 +43,9 @@ func CreateProject(opts create.CreateView) error {
 		return fmt.Errorf("registry ID should only be provided when proxy-cache is enabled")
 	}
 
-	storageLimit, err := strconv.ParseInt(opts.StorageLimit, 10, 64)
+	storageLimit, err := utils.ParseStorageLimit(opts.StorageLimit)
 	if err != nil {
-		return fmt.Errorf("invalid storage format: %v", err)
+		return err
 	}
 
 	ctx, client, err := utils.ContextWithClient()
