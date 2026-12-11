@@ -43,6 +43,13 @@ func UserPasswordChangeCmd() *cobra.Command {
 
 			// Resolve user ID: flag > positional arg > interactive prompt
 			if userID != 0 {
+				exists, err := api.UserExists(userID)
+				if err != nil {
+					return fmt.Errorf("failed to get user id for '%d': %v", userID, err)
+				}
+				if !exists {
+					return fmt.Errorf("failed to get user id for '%d': user %d %w", userID, userID, api.ErrUserNotFound)
+				}
 				userId = userID
 			} else if len(args) > 0 {
 				userId, err = api.GetUsersIdByName(args[0])
