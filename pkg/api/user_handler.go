@@ -147,8 +147,8 @@ func GetUsersIdByName(userName string) (int64, error) {
 	}
 }
 
-// userExists reports whether Harbor has a user with the given ID.
-func userExists(id int64) (bool, error) {
+// UserExists reports whether Harbor has a user with the given ID.
+func UserExists(id int64) (bool, error) {
 	ctx, client, err := utils.ContextWithClient()
 	if err != nil {
 		return false, err
@@ -179,7 +179,7 @@ func ResolveUserID(nameOrID string) (int64, error) {
 		return nameID, err
 	}
 
-	idFound, err := userExists(id)
+	idFound, err := UserExists(id)
 	if err != nil {
 		return 0, err
 	}
