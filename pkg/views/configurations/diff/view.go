@@ -21,47 +21,36 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// DiffConfigurations displays configuration changes in AWS CDK style
+// DiffConfigurations displays configuration changes in AWS CDK style. Fields
+// that are not in localConfigs are left unchanged by an apply, so they are not
+// shown.
 func DiffConfigurations(upstreamConfigs, localConfigs map[string]interface{}) {
-	// Collect all unique field names and sort them
-	allFields := make(map[string]bool)
-	for field := range upstreamConfigs {
-		allFields[field] = true
-	}
-	for field := range localConfigs {
-		allFields[field] = true
-	}
-
 	var sortedFields []string
-	for field := range allFields {
+	for field := range localConfigs {
 		sortedFields = append(sortedFields, field)
 	}
 	sort.Strings(sortedFields)
 
 	// Track changes by type
-	var additions, modifications, deletions []string
+	var additions, modifications []string
 	changeDetails := make(map[string][2]string)
 
 	for _, field := range sortedFields {
 		upstreamVal, hasUpstream := upstreamConfigs[field]
-		localVal, hasLocal := localConfigs[field]
 
 		upstreamStr := formatValuePlain(upstreamVal, hasUpstream)
-		localStr := formatValuePlain(localVal, hasLocal)
+		localStr := formatValuePlain(localConfigs[field], true)
 
-		if !hasUpstream && hasLocal {
+		if !hasUpstream {
 			additions = append(additions, field)
 			changeDetails[field] = [2]string{"", localStr}
-		} else if hasUpstream && !hasLocal {
-			deletions = append(deletions, field)
-			changeDetails[field] = [2]string{upstreamStr, ""}
 		} else if upstreamStr != localStr {
 			modifications = append(modifications, field)
 			changeDetails[field] = [2]string{upstreamStr, localStr}
 		}
 	}
 
-	totalChanges := len(additions) + len(modifications) + len(deletions)
+	totalChanges := len(additions) + len(modifications)
 	if totalChanges == 0 {
 		successStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Bold(true)
 		fmt.Println(successStyle.Render("✓ No changes detected."))
@@ -72,7 +61,6 @@ func DiffConfigurations(upstreamConfigs, localConfigs map[string]interface{}) {
 	headerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6"))
 	addStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Bold(true)
 	modifyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Bold(true)
-	deleteStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Bold(true)
 	fieldStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("12"))
 	oldValueStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
 	newValueStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
@@ -92,9 +80,6 @@ func DiffConfigurations(upstreamConfigs, localConfigs map[string]interface{}) {
 	}
 	if len(modifications) > 0 {
 		summary = append(summary, modifyStyle.Render(fmt.Sprintf("[~] %d to modify", len(modifications))))
-	}
-	if len(deletions) > 0 {
-		summary = append(summary, deleteStyle.Render(fmt.Sprintf("[-] %d to remove", len(deletions))))
 	}
 	fmt.Println(strings.Join(summary, "  "))
 	fmt.Println()
@@ -116,16 +101,6 @@ func DiffConfigurations(upstreamConfigs, localConfigs map[string]interface{}) {
 			fmt.Printf("%s %s\n", modifyStyle.Render("[~]"), fieldStyle.Render(field))
 			fmt.Printf("    %s %s\n", oldValueStyle.Render("[-]"), oldValueStyle.Render(values[0]))
 			fmt.Printf("    %s %s\n", newValueStyle.Render("[+]"), newValueStyle.Render(values[1]))
-			fmt.Println()
-		}
-	}
-
-	// Print deletions
-	if len(deletions) > 0 {
-		for _, field := range deletions {
-			values := changeDetails[field]
-			fmt.Printf("%s %s\n", deleteStyle.Render("[-]"), fieldStyle.Render(field))
-			fmt.Printf("    %s %s\n", grayStyle.Render("└─"), oldValueStyle.Render(values[0]))
 			fmt.Println()
 		}
 	}
