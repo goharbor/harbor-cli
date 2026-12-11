@@ -20,7 +20,7 @@ harbor registry update [registry_name] [flags]
       --credential-type string            Credential type, such as 'basic', 'oauth'
   -d, --description string                Description of the registry
   -h, --help[=true|false]                 help for update
-  -i, --insecure[=true|false]             Whether or not the certificate will be verified when Harbor tries to access the server
+  -i, --insecure[=true|false]             Skip verifying the registry's certificate
   -n, --name string                       Name of the registry
   -t, --type string                       Type of the registry
   -u, --url string                        Registry endpoint URL
