@@ -122,6 +122,9 @@ type ConfigType interface {
 	*models.Configurations | *models.ConfigurationsResponse
 }
 
+// ExtractConfigValues returns the value of every field that is set in cfg,
+// keyed by field name. A field explicitly set to false, 0 or "" is kept; only
+// fields that are absent are left out.
 func ExtractConfigValues[T ConfigType](cfg T) map[string]any {
 	result := make(map[string]any)
 	if cfg == nil {
@@ -140,26 +143,15 @@ func ExtractConfigValues[T ConfigType](cfg T) map[string]any {
 		// Use type switch to extract the correct Value
 		switch v := configItem.(type) {
 		case *models.StringConfigItem:
-			if v.Value != "" {
-				result[fieldName] = v.Value
-			}
+			result[fieldName] = v.Value
 		case *models.BoolConfigItem:
 			result[fieldName] = v.Value
 		case *models.IntegerConfigItem:
 			result[fieldName] = v.Value
-		case *string:
-			if v != nil && *v != "" {
-				result[fieldName] = *v
-			}
 		default:
 			// Handle generic pointer types using reflection
-			val := reflect.ValueOf(configItem)
-			if val.Kind() == reflect.Pointer && !val.IsNil() {
-				deref := val.Elem()
-				// Only include non-zero values
-				if deref.IsValid() && !deref.IsZero() {
-					result[fieldName] = deref.Interface()
-				}
+			if field.Kind() == reflect.Pointer {
+				result[fieldName] = field.Elem().Interface()
 			}
 		}
 	}
