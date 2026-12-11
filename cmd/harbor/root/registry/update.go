@@ -122,7 +122,7 @@ func UpdateRegistryCommand() *cobra.Command {
 	flags.StringVarP(&opts.Type, "type", "t", "", "Type of the registry")
 	flags.StringVarP(&opts.URL, "url", "u", "", "Registry endpoint URL")
 	flags.StringVarP(&opts.Description, "description", "d", "", "Description of the registry")
-	flags.BoolVarP(&opts.Insecure, "insecure", "i", false, "Whether or not the certificate will be verified when Harbor tries to access the server")
+	flags.BoolVarP(&opts.Insecure, "insecure", "i", false, "Skip verifying the registry's certificate")
 	flags.StringVarP(&opts.Credential.AccessKey, "credential-access-key", "k", "", "Access key, e.g. user name when credential type is 'basic'")
 	flags.StringVarP(&opts.Credential.AccessSecret, "credential-access-secret", "s", "", "Access secret, e.g. password when credential type is 'basic'")
 	flags.StringVarP(&opts.Credential.Type, "credential-type", "", "", "Credential type, such as 'basic', 'oauth'")
