@@ -37,6 +37,15 @@ var validScheduleTypes = map[string]bool{
 	"Custom": true,
 }
 
+// predefinedScheduleCrons holds the cron Harbor runs for each predefined
+// schedule type. Harbor schedules the cron it receives and keeps the type
+// only as a label, so the two have to agree.
+var predefinedScheduleCrons = map[string]string{
+	"Hourly": "0 0 * * * *",
+	"Daily":  "0 0 0 * * *",
+	"Weekly": "0 0 0 * * 0",
+}
+
 func UpdateScanAllScheduleCommand() *cobra.Command {
 	var scheduleType string
 	var cron string
@@ -120,14 +129,16 @@ func updateScheduleToNone() error {
 func updatePredefinedSchedule(scheduleType string) error {
 	logrus.Debugf("Setting scan all schedule to %s", scheduleType)
 
-	// Random cron expression and time needed by API
-	randomCron := "0 0 * * * * "
-	randomTime := strfmt.DateTime{}
+	cron, ok := predefinedScheduleCrons[scheduleType]
+	if !ok {
+		return fmt.Errorf("no predefined cron for schedule type: %s", scheduleType)
+	}
 
 	err := api.UpdateScanAllSchedule(models.ScheduleObj{
-		Type:              scheduleType,
-		Cron:              randomCron,
-		NextScheduledTime: randomTime,
+		Type: scheduleType,
+		Cron: cron,
+		// The API needs a time value, Harbor works out the real one from the cron.
+		NextScheduledTime: strfmt.DateTime{},
 	})
 
 	if err != nil {
