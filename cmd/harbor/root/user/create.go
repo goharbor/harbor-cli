@@ -25,6 +25,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var createUserAPI = api.CreateUser
+
 func UserCreateCmd() *cobra.Command {
 	var opts create.CreateView
 
@@ -53,7 +55,7 @@ func UserCreateCmd() *cobra.Command {
 			}
 
 			if opts.Email != "" && opts.Realname != "" && opts.Password != "" && opts.Username != "" {
-				err = api.CreateUser(opts)
+				err = createUserAPI(opts)
 			} else {
 				err = createUserView(createView)
 			}
