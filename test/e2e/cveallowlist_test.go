@@ -62,9 +62,11 @@ func Test_CVEAllowlist_Add_KeepsExisting(t *testing.T) {
 
 	require.NoError(t, api.UpdateSystemCve(update.UpdateView{CveId: newID}))
 
+	// Harbor treats expires_at 0 as expired, so "never" must leave it unset.
 	var got cveAllowlist
 	doJSON(t, http.MethodGet, systemCVEAllowlistPath, nil, &got)
 	assert.ElementsMatch(t, []string{existingID, newID}, allowlistIDs(got))
+	assert.Nil(t, got.ExpiresAt)
 
 	// Adding an ID that is already allowed must not fail or duplicate it.
 	require.NoError(t, api.UpdateSystemCve(update.UpdateView{CveId: existingID}))
@@ -72,6 +74,7 @@ func Test_CVEAllowlist_Add_KeepsExisting(t *testing.T) {
 	got = cveAllowlist{}
 	doJSON(t, http.MethodGet, systemCVEAllowlistPath, nil, &got)
 	assert.ElementsMatch(t, []string{existingID, newID}, allowlistIDs(got))
+	assert.Nil(t, got.ExpiresAt)
 }
 
 func allowlistIDs(l cveAllowlist) []string {

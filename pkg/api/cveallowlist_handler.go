@@ -87,14 +87,15 @@ func UpdateSystemCve(opts update.UpdateView) error {
 	if err != nil {
 		return err
 	}
-	var unixTimestamp int64
+	// Harbor treats expires_at 0 as already expired, so an allowlist that
+	// never expires leaves the field out.
+	var expiresAt *int64
 	if opts.IsExpire {
-		unixTimestamp, err = parseExpireDate(opts.ExpireDate)
+		unixTimestamp, err := parseExpireDate(opts.ExpireDate)
 		if err != nil {
 			return err
 		}
-	} else {
-		unixTimestamp = 0
+		expiresAt = &unixTimestamp
 	}
 
 	// Harbor replaces the whole system allowlist on PUT, so send the current
@@ -109,7 +110,7 @@ func UpdateSystemCve(opts update.UpdateView) error {
 	}
 	items := mergeAllowlistItems(existing, opts.CveId)
 
-	response, err := client.SystemCVEAllowlist.PutSystemCVEAllowlist(ctx, &system_cve_allowlist.PutSystemCVEAllowlistParams{Allowlist: &models.CVEAllowlist{Items: items, ExpiresAt: &unixTimestamp}})
+	response, err := client.SystemCVEAllowlist.PutSystemCVEAllowlist(ctx, &system_cve_allowlist.PutSystemCVEAllowlistParams{Allowlist: &models.CVEAllowlist{Items: items, ExpiresAt: expiresAt}})
 	if err != nil {
 		return err
 	}
