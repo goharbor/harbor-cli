@@ -322,18 +322,38 @@ func GetInstanceNameFromUser() (string, error) {
 	return res.name, res.err
 }
 
-func GetQuotaIDFromUser() int64 {
-	QuotaID := make(chan int64)
+func GetQuotaIDFromUser() (int64, error) {
+	type result struct {
+		id  int64
+		err error
+	}
+	resultChan := make(chan result)
 
 	go func() {
-		response, err := api.ListQuota(*&api.ListQuotaFlags{})
+		response, err := api.ListQuota(api.ListQuotaFlags{})
 		if err != nil {
-			log.Errorf("failed to list quota: %v", err)
+			resultChan <- result{0, err}
+			return
 		}
-		qview.QuotaList(response.Payload, QuotaID)
+
+		if len(response.Payload) == 0 {
+			resultChan <- result{0, errors.New("no quotas found")}
+			return
+		}
+
+		choice := make(chan int64, 1)
+		qview.QuotaList(response.Payload, choice)
+
+		select {
+		case id := <-choice:
+			resultChan <- result{id, nil}
+		default:
+			resultChan <- result{0, errors.New("no quota selected")}
+		}
 	}()
 
-	return <-QuotaID
+	res := <-resultChan
+	return res.id, res.err
 }
 
 func GetActiveContextFromUser() (string, error) {
