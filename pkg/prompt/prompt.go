@@ -346,6 +346,11 @@ func GetQuotaIDFromUser() (int64, error) {
 
 		select {
 		case id := <-choice:
+			// The list sends 0 when it is closed without a choice.
+			if id == 0 {
+				resultChan <- result{0, errors.New("no quota selected")}
+				return
+			}
 			resultChan <- result{id, nil}
 		default:
 			resultChan <- result{0, errors.New("no quota selected")}
