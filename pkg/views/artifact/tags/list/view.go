@@ -28,6 +28,7 @@ var columns = []table.Column{
 	{Title: "Name", Width: tablelist.WidthL},
 	{Title: "Pull Time", Width: tablelist.WidthL},
 	{Title: "Push Time", Width: tablelist.WidthL},
+	{Title: "Immutable", Width: tablelist.WidthM},
 }
 
 func ListTags(tags []*models.Tag) {
@@ -35,10 +36,15 @@ func ListTags(tags []*models.Tag) {
 	for _, tag := range tags {
 		pullTime, _ := utils.FormatCreatedTime(tag.PullTime.String())
 		pushTime, _ := utils.FormatCreatedTime(tag.PushTime.String())
+		immutable := "No"
+		if tag.Immutable {
+			immutable = "Yes"
+		}
 		rows = append(rows, table.Row{
 			tag.Name,
 			pullTime,
 			pushTime,
+			immutable,
 		})
 	}
 

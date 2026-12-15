@@ -57,7 +57,7 @@ func ListTagsCmd() *cobra.Command {
 				}
 			}
 
-			tags, err = api.ListTags(projectName, repoName, reference)
+			tags, err = api.ListTagsWithImmutableStatus(projectName, repoName, reference)
 			if err != nil {
 				return fmt.Errorf("failed to list tags: %v", err)
 			}
