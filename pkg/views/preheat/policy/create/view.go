@@ -21,6 +21,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
+	"github.com/goharbor/harbor-cli/pkg/utils"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -197,11 +198,11 @@ func schedulePresetForCron(cron string) string {
 	switch strings.TrimSpace(cron) {
 	case "":
 		return "none"
-	case "0 0 * * * *":
+	case utils.HourlyCron:
 		return "hourly"
-	case "0 0 0 * * *":
+	case utils.DailyCron:
 		return "daily"
-	case "0 0 0 * * 0":
+	case utils.WeeklyCron:
 		return "weekly"
 	default:
 		return "custom"
@@ -211,11 +212,11 @@ func schedulePresetForCron(cron string) string {
 func ResolveSchedulePreset(preset, cron string) string {
 	switch preset {
 	case "hourly":
-		return "0 0 * * * *"
+		return utils.HourlyCron
 	case "daily":
-		return "0 0 0 * * *"
+		return utils.DailyCron
 	case "weekly":
-		return "0 0 0 * * 0"
+		return utils.WeeklyCron
 	case "custom":
 		return strings.TrimSpace(cron)
 	default:

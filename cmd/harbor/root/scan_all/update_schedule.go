@@ -41,9 +41,9 @@ var validScheduleTypes = map[string]bool{
 // schedule type. Harbor schedules the cron it receives and keeps the type
 // only as a label, so the two have to agree.
 var predefinedScheduleCrons = map[string]string{
-	"Hourly": "0 0 * * * *",
-	"Daily":  "0 0 0 * * *",
-	"Weekly": "0 0 0 * * 0",
+	"Hourly": utils.HourlyCron,
+	"Daily":  utils.DailyCron,
+	"Weekly": utils.WeeklyCron,
 }
 
 func UpdateScanAllScheduleCommand() *cobra.Command {
