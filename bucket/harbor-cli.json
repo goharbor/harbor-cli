@@ -1,5 +1,5 @@
 {
-    "version": "0.0.28",
+    "version": "0.0.29",
     "description": "A command-line interface for Harbor container registry.",
     "homepage": "https://github.com/goharbor/harbor-cli",
     "license": "Apache-2.0",
@@ -8,13 +8,13 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/goharbor/harbor-cli/releases/download/v0.0.28/harbor-cli_0.0.28_windows_amd64.zip",
-            "hash": "065ad0a4e4d99b9bc3f693961bfa923c80a79bf150d1549214577be85a3ee5b6",
+            "url": "https://github.com/goharbor/harbor-cli/releases/download/v0.0.29/harbor-cli_0.0.29_windows_amd64.zip",
+            "hash": "f4b5a522816b12190d0f35abfff0c0e3613f7ac70dc36cce4f659e246f842cba",
             "bin": "harbor-cli.exe"
         },
         "arm64": {
-            "url": "https://github.com/goharbor/harbor-cli/releases/download/v0.0.28/harbor-cli_0.0.28_windows_arm64.zip",
-            "hash": "dd6457d55be64db439bade059cb90dcc8066cd4e2bdc64ad35a2a9599a6e0257",
+            "url": "https://github.com/goharbor/harbor-cli/releases/download/v0.0.29/harbor-cli_0.0.29_windows_arm64.zip",
+            "hash": "04c3c41445b14b2974707ff0d48d72fe8d2fd3d0af459fd0b7f449f22b4d29af",
             "bin": "harbor-cli.exe"
         }
     },
