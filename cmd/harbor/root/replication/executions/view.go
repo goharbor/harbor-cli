@@ -80,9 +80,13 @@ func ViewCommand() *cobra.Command {
 				return fmt.Errorf("failed to get replication execution: %v", utils.ParseHarborErrorMsg(err))
 			}
 
-			tasks, err := api.ListReplicationTasks(execID)
-			if err != nil {
-				return fmt.Errorf("failed to list replication tasks: %v", utils.ParseHarborErrorMsg(err))
+			var tasks []*models.ReplicationTask
+			if !notListTasks {
+				response, err := api.ListReplicationTasks(execID)
+				if err != nil {
+					return fmt.Errorf("failed to list replication tasks: %v", utils.ParseHarborErrorMsg(err))
+				}
+				tasks = response.Payload
 			}
 
 			FormatFlag := viper.GetString("output-format")
@@ -93,7 +97,7 @@ func ViewCommand() *cobra.Command {
 						return err
 					}
 				} else {
-					combinedOutput := NewExecutionsAndTasks(execution.Payload, tasks.Payload)
+					combinedOutput := NewExecutionsAndTasks(execution.Payload, tasks)
 					err = utils.PrintFormat(combinedOutput, FormatFlag)
 					if err != nil {
 						return err
@@ -103,7 +107,7 @@ func ViewCommand() *cobra.Command {
 				view.ViewExecution(execution.Payload)
 				if !notListTasks {
 					fmt.Println("Tasks:")
-					tasklist.ListTasks(tasks.Payload)
+					tasklist.ListTasks(tasks)
 				}
 			}
 			return nil
