@@ -77,7 +77,7 @@ func PrintPayloadInCSVFormat(payload any) {
 
 func ParseProjectRepo(projectRepo string) (project, repo string, err error) {
 	split := strings.SplitN(projectRepo, "/", 2) // splits only at first slash
-	if len(split) != 2 {
+	if len(split) != 2 || split[0] == "" || split[1] == "" {
 		return "", "", fmt.Errorf("invalid project/repository format: %s", projectRepo)
 	}
 	return split[0], split[1], nil
@@ -86,30 +86,29 @@ func ParseProjectRepo(projectRepo string) (project, repo string, err error) {
 func ParseProjectRepoReference(projectRepoReference string) (project, repo, reference string, err error) {
 	log.Debugf("Parsing input: %s", projectRepoReference)
 
-	var ref string
-	var repoPath string
+	invalid := fmt.Errorf("invalid format, expected <project>/<repository>:<tag>, <project>/<repository>@<digest> or <project>/<repository>:<tag>@<digest>, got: %s", projectRepoReference)
 
-	if strings.Contains(projectRepoReference, "@") {
-		parts := strings.SplitN(projectRepoReference, "@", 2)
-		repoPath = parts[0]
-		ref = parts[1]
-	} else if strings.Contains(projectRepoReference, ":") {
-		lastColon := strings.LastIndex(projectRepoReference, ":")
-		repoPath = projectRepoReference[:lastColon]
-		ref = projectRepoReference[lastColon+1:]
-	} else {
-		return "", "", "", fmt.Errorf("invalid reference format: %s", projectRepoReference)
+	// project is everything before the first slash.
+	project, rest, _ := strings.Cut(projectRepoReference, "/")
+	// digest is everything after the @, tag is everything after the last colon before it.
+	rest, digest, hasDigest := strings.Cut(rest, "@")
+	repo, tag, hasTag := rest, "", false
+	if lastColon := strings.LastIndex(rest, ":"); lastColon >= 0 {
+		repo, tag, hasTag = rest[:lastColon], rest[lastColon+1:], true
 	}
 
-	projectRepoParts := strings.SplitN(repoPath, "/", 2)
-	if len(projectRepoParts) != 2 {
-		return "", "", "", fmt.Errorf("invalid format, expected <project>/<repository>:<tag> or <project>/<repository>@<digest>, got: %s", projectRepoReference)
+	if project == "" || strings.Contains(project, "@") || repo == "" || (!hasTag && !hasDigest) {
+		return "", "", "", invalid
+	}
+	if (hasTag && tag == "") || (hasDigest && digest == "") {
+		return "", "", "", invalid
 	}
 
-	project = projectRepoParts[0]
-	repo = projectRepoParts[1]
-
-	return project, repo, ref, err
+	// A digest identifies the artifact exactly, so it wins over the tag.
+	if hasDigest {
+		return project, repo, digest, nil
+	}
+	return project, repo, tag, nil
 }
 
 func SanitizeServerAddress(server string) string {

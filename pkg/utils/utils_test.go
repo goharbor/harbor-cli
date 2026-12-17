@@ -50,10 +50,25 @@ func Test_ParseProjectRepoReference(t *testing.T) {
 	}{
 		{"project/repo:reference", "project", "repo", "reference", false},
 		{"project/repo:reference:tag", "project", "repo:reference", "tag", false},
-		{"project/repo:reference@sha256:1234567890abcdef", "project", "repo:reference", "sha256:1234567890abcdef", false},
+		{"project/repo:reference@sha256:1234567890abcdef", "project", "repo", "sha256:1234567890abcdef", false},
+		{"project/repo@sha256:1234567890abcdef", "project", "repo", "sha256:1234567890abcdef", false},
+		{"project/nested/repo:tag", "project", "nested/repo", "tag", false},
+		{"project/nested/repo:tag@sha256:1234567890abcdef", "project", "nested/repo", "sha256:1234567890abcdef", false},
+		{"project/repo:tag@", "", "", "", true},
+		{"project/repo:@sha256:1234567890abcdef", "", "", "", true},
+		{"project/@sha256:1234567890abcdef", "", "", "", true},
+		{"repo:tag", "", "", "", true},
+		{"pro@ject/repo:tag", "", "", "", true},
+		{"project@sha256:1234567890abcdef/repo", "", "", "", true},
 		{"project/repo", "project", "repo", "", true},
 		{"project/repo/reference", "project", "repo/reference", "", true},
 		{"bad-format", "", "", "", true},
+		{"/repo:tag", "", "", "", true},
+		{"project/:tag", "", "", "", true},
+		{"project/repo:", "", "", "", true},
+		{"project/repo@", "", "", "", true},
+		{"/repo@sha256:1234567890abcdef", "", "", "", true},
+		{"/:", "", "", "", true},
 	}
 
 	for _, tc := range tests {
@@ -83,6 +98,9 @@ func Test_ParseProjectRepo(t *testing.T) {
 		{"project/repo/reference", "project", "repo/reference", false},
 		{"project/repo", "project", "repo", false},
 		{"bad-format", "", "", true},
+		{"/repo", "", "", true},
+		{"project/", "", "", true},
+		{"/", "", "", true},
 	}
 
 	for _, tc := range tests {
