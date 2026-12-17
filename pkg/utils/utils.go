@@ -97,7 +97,7 @@ func ParseProjectRepoReference(projectRepoReference string) (project, repo, refe
 		repo, tag, hasTag = rest[:lastColon], rest[lastColon+1:], true
 	}
 
-	if project == "" || repo == "" || (!hasTag && !hasDigest) {
+	if project == "" || strings.Contains(project, "@") || repo == "" || (!hasTag && !hasDigest) {
 		return "", "", "", invalid
 	}
 	if (hasTag && tag == "") || (hasDigest && digest == "") {

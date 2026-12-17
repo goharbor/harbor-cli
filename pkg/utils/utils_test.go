@@ -58,6 +58,8 @@ func Test_ParseProjectRepoReference(t *testing.T) {
 		{"project/repo:@sha256:1234567890abcdef", "", "", "", true},
 		{"project/@sha256:1234567890abcdef", "", "", "", true},
 		{"repo:tag", "", "", "", true},
+		{"pro@ject/repo:tag", "", "", "", true},
+		{"project@sha256:1234567890abcdef/repo", "", "", "", true},
 		{"project/repo", "project", "repo", "", true},
 		{"project/repo/reference", "project", "repo/reference", "", true},
 		{"bad-format", "", "", "", true},
