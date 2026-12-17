@@ -24,7 +24,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var updateWebhook = api.UpdateWebhook
+var (
+	updateWebhook = api.UpdateWebhook
+	getWebhook    = api.GetWebhook
+)
 
 func EditWebhookCmd() *cobra.Command {
 	var opts edit.EditView
@@ -92,6 +95,12 @@ or leave them out and use the interactive prompt to select and update a webhook.
 					return err
 				}
 				opts.EndpointURL = formattedURL
+
+				existing, getErr := getWebhook(opts.ProjectName, opts.WebhookId)
+				if getErr != nil {
+					return fmt.Errorf("failed to get webhook: %v", utils.ParseHarborErrorMsg(getErr))
+				}
+				keepUnsetFields(cmd, &opts, existing)
 				err = updateWebhook(&opts)
 			} else {
 				err = editWebhookView(editView)
@@ -116,6 +125,38 @@ or leave them out and use the interactive prompt to select and update a webhook.
 	flags.BoolVarP(&opts.Enabled, "enabled", "", true, "Webhook Enabled")
 
 	return cmd
+}
+
+// keepUnsetFields copies the existing policy's values into the fields of opts
+// that were not set by a flag. Harbor replaces the whole policy on update, so
+// a field left at its flag default would otherwise be reset.
+func keepUnsetFields(cmd *cobra.Command, opts *edit.EditView, existing models.WebhookPolicy) {
+	flags := cmd.Flags()
+
+	if opts.Name == "" {
+		opts.Name = existing.Name
+	}
+	if !flags.Changed("description") {
+		opts.Description = existing.Description
+	}
+	if !flags.Changed("enabled") {
+		opts.Enabled = existing.Enabled
+	}
+
+	if len(existing.Targets) == 0 || existing.Targets[0] == nil {
+		return
+	}
+	target := existing.Targets[0]
+	if !flags.Changed("auth-header") {
+		opts.AuthHeader = target.AuthHeader
+	}
+	// Harbor rejects a payload format on Slack targets.
+	if !flags.Changed("payload-format") && opts.NotifyType != "slack" {
+		opts.PayloadFormat = string(target.PayloadFormat)
+	}
+	if !flags.Changed("verify-remote-certificate") {
+		opts.VerifyRemoteCertificate = !target.SkipCertVerify
+	}
 }
 
 func editWebhookView(view *edit.EditView) error {
