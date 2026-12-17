@@ -6,36 +6,38 @@ weight: 90
 
 ### Description
 
-##### get project member by ID or name
+##### view member in a project
 
 ### Synopsis
 
-get member details by MemberID
+view member details in a project by member ID
 
 ```sh
-harbor project member view [ProjectName Or ID] [member ID] [flags]
+harbor project member view [projectName] [memberID] [flags]
 ```
 
 ### Examples
 
 ```sh
-  harbor project member view my-project [memberID]
+  harbor project member view my-project 5
+  harbor project member view my-project --wide
 ```
 
 ### Options
 
 ```sh
-  -h, --help                 help for view
-      --id int               Member ID
-  -p, --projectname string   Project Name
+  -h, --help[=true|false]   help for view
+      --id[=true|false]     parses projectName as an ID
+      --wide[=true|false]   show extended member details
 ```
 
 ### Options inherited from parent commands
 
 ```sh
   -c, --config string          config file (default is $HOME/.config/harbor-cli/config.yaml)
-  -o, --output-format string   Output format. One of: json|yaml
-  -v, --verbose                verbose output
+  -l, --log-format string      Output format for logging. One of: json|text (default "text")
+  -o, --output-format string   Output format. One of: json|yaml|csv
+  -v, --verbose[=true|false]   verbose output
 ```
 
 ### SEE ALSO

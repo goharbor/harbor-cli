@@ -72,6 +72,10 @@ func TestPromptsReturnAPIErrors(t *testing.T) {
 			_, err := GetMemberIDFromUser("project", "member")
 			return err
 		},
+		"GetMemberIDFromUserByProject": func() error {
+			_, err := GetMemberIDFromUserByProject("42", "member", false)
+			return err
+		},
 	}
 
 	for name, call := range tests {
@@ -143,5 +147,39 @@ func TestPromptsRejectEmptyLists(t *testing.T) {
 			emptyListClient(t)
 			require.EqualError(t, tt.call(), tt.wantErr)
 		})
+	}
+}
+
+func TestGetMemberIDFromUserByProjectMode(t *testing.T) {
+	for _, isName := range []bool{true, false} {
+		var gotHeader string
+		var gotPath string
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotHeader = r.Header.Get("X-Is-Resource-Name")
+			gotPath = r.URL.Path
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode([]any{})
+		}))
+
+		utils.ClientOnce = sync.Once{}
+		utils.ClientOnce.Do(func() {})
+		utils.ClientInstance = utils.GetClientByConfig(&harbor.ClientSetConfig{URL: srv.URL})
+		utils.ClientErr = nil
+
+		id, err := GetMemberIDFromUserByProject("42", "", isName)
+		srv.Close()
+		utils.ClientOnce = sync.Once{}
+		utils.ClientInstance = nil
+		utils.ClientErr = nil
+
+		require.NoError(t, err)
+		assert.Zero(t, id)
+		assert.Equal(t, "/api/v2.0/projects/42/members", gotPath)
+		if isName {
+			assert.Equal(t, "true", gotHeader)
+		} else {
+			assert.Equal(t, "false", gotHeader)
+		}
 	}
 }

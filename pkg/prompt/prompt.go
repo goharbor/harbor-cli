@@ -448,12 +448,15 @@ func GetReplicationTaskIDFromUser(execID int64) (int64, error) {
 
 // Get GetMemberIDFromUser choosing from list of members
 func GetMemberIDFromUser(projectName, memberName string) (int64, error) {
-	response, err := api.ListMembers(projectName, memberName, true)
+	return GetMemberIDFromUserByProject(projectName, memberName, true)
+}
+
+func GetMemberIDFromUserByProject(projectNameOrID, memberName string, isName bool) (int64, error) {
+	response, err := api.ListMembers(projectNameOrID, memberName, isName)
 	if err != nil {
 		return 0, err
 	}
 
-	// if no members found, return 0
 	if len(response.Payload) == 0 {
 		return 0, nil
 	}
