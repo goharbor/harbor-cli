@@ -1,0 +1,60 @@
+.nh
+.TH "HARBOR" "1"  "Harbor Community" "Harbor User Manuals"
+
+.SH NAME
+harbor-gc-history - List garbage collection runs
+
+
+.SH SYNOPSIS
+\fBharbor gc history [flags]\fP
+
+
+.SH DESCRIPTION
+List past and running garbage collection jobs with their status and parameters.
+
+
+.SH OPTIONS
+\fB-h\fP, \fB--help\fP[=false]
+	help for history
+
+.PP
+\fB--page\fP=1
+	Page number
+
+.PP
+\fB--page-size\fP=0
+	Size of per page (0 to fetch all)
+
+.PP
+\fB--sort\fP=""
+	Sort the runs by a field, prefix with - for descending (e.g. -creation_time)
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB-c\fP, \fB--config\fP=""
+	config file (default is $HOME/.config/harbor-cli/config.yaml)
+
+.PP
+\fB-l\fP, \fB--log-format\fP="text"
+	Output format for logging. One of: json|text
+
+.PP
+\fB-o\fP, \fB--output-format\fP=""
+	Output format. One of: json|yaml|csv
+
+.PP
+\fB-v\fP, \fB--verbose\fP[=false]
+	verbose output
+
+
+.SH EXAMPLE
+.EX
+  harbor gc history
+  harbor gc history --page 2 --page-size 10
+  harbor gc history --sort -creation_time
+  harbor gc history --output-format json
+.EE
+
+
+.SH SEE ALSO
+\fBharbor-gc(1)\fP
