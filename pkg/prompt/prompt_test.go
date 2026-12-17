@@ -72,6 +72,10 @@ func TestPromptsReturnAPIErrors(t *testing.T) {
 			_, err := GetMemberIDFromUser("project", "member")
 			return err
 		},
+		"GetQuotaIDFromUser": func() error {
+			_, err := GetQuotaIDFromUser()
+			return err
+		},
 	}
 
 	for name, call := range tests {
@@ -136,6 +140,10 @@ func TestPromptsRejectEmptyLists(t *testing.T) {
 			_, err := GetScannerIdFromUser()
 			return err
 		}, "no scanners found"},
+		"GetQuotaIDFromUser": {func() error {
+			_, err := GetQuotaIDFromUser()
+			return err
+		}, "no quotas found"},
 	}
 
 	for name, tt := range tests {
