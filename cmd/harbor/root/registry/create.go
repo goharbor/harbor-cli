@@ -74,7 +74,7 @@ func CreateRegistryCommand() *cobra.Command {
 		"insecure",
 		"",
 		false,
-		"Whether Harbor will verify the server certificate",
+		"Skip verifying the registry's certificate",
 	)
 	flags.StringVarP(
 		&opts.Credential.AccessKey,

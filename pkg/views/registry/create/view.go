@@ -30,6 +30,11 @@ type RegistryOption struct {
 	Name string
 }
 
+// runForm runs the registry form. Tests replace it to answer the prompts.
+var runForm = func(form *huh.Form) error {
+	return form.Run()
+}
+
 func CreateRegistryView(createView *api.CreateRegView) {
 	registries, _ := api.GetRegistryProviders()
 
@@ -55,8 +60,12 @@ func CreateRegistryView(createView *api.CreateRegView) {
 		)
 	}
 
+	// The prompt asks whether to verify the certificate, which is the
+	// opposite of Insecure.
+	verifyCert := !createView.Insecure
+
 	theme := huh.ThemeCharm()
-	err := huh.NewForm(
+	err := runForm(huh.NewForm(
 		huh.NewGroup(
 			huh.NewSelect[string]().
 				Title("Select a Registry Provider").
@@ -107,12 +116,13 @@ func CreateRegistryView(createView *api.CreateRegView) {
 				Value(&createView.Credential.AccessSecret),
 			huh.NewConfirm().
 				Title("Verify Cert").
-				Value(&createView.Insecure).
+				Value(&verifyCert).
 				Affirmative("yes").
 				Negative("no"),
 		),
-	).WithTheme(theme).Run()
+	).WithTheme(theme))
 	if err != nil {
 		log.Fatal(err)
 	}
+	createView.Insecure = !verifyCert
 }
