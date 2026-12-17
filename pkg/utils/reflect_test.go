@@ -60,13 +60,12 @@ func TestExtractConfigValues_Nil(t *testing.T) {
 	assert.Empty(t, result)
 }
 
-func TestExtractConfigValues_ExcludesEmptyString(t *testing.T) {
+func TestExtractConfigValues_KeepsEmptyString(t *testing.T) {
 	authMode := ""
 	cfg := &models.Configurations{AuthMode: &authMode}
 
 	result := utils.ExtractConfigValues(cfg)
-	_, exists := result["AuthMode"]
-	assert.False(t, exists)
+	assert.Equal(t, "", result["AuthMode"])
 }
 
 func TestExtractConfigValues_StringPointerCase(t *testing.T) {
@@ -185,4 +184,29 @@ func TestIsCategory(t *testing.T) {
 	assert.False(t, utils.IsCategory("AuthMode", "security"))
 	assert.False(t, utils.IsCategory("Nonexistent", "authentication"))
 	assert.True(t, utils.IsCategory("Anything", ""))
+}
+
+func TestExtractConfigValuesKeepsFalseZeroAndEmpty(t *testing.T) {
+	want := map[string]any{
+		"BannerMessage":    "",
+		"SelfRegistration": false,
+		"SessionTimeout":   int64(0),
+	}
+
+	t.Run("config file", func(t *testing.T) {
+		banner, selfRegistration, timeout := "", false, int64(0)
+		assert.Equal(t, want, utils.ExtractConfigValues(&models.Configurations{
+			BannerMessage:    &banner,
+			SelfRegistration: &selfRegistration,
+			SessionTimeout:   &timeout,
+		}))
+	})
+
+	t.Run("server response", func(t *testing.T) {
+		assert.Equal(t, want, utils.ExtractConfigValues(&models.ConfigurationsResponse{
+			BannerMessage:    &models.StringConfigItem{Value: ""},
+			SelfRegistration: &models.BoolConfigItem{Value: false},
+			SessionTimeout:   &models.IntegerConfigItem{Value: 0},
+		}))
+	})
 }
