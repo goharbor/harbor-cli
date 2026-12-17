@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/goharbor/harbor-cli/pkg/api"
+	"github.com/goharbor/harbor-cli/pkg/utils"
 
 	"github.com/goharbor/harbor-cli/pkg/views/user/create"
 	"github.com/spf13/cobra"
@@ -39,6 +40,9 @@ func UserCreateCmd() *cobra.Command {
 				if err != nil || addr.Address != opts.Email {
 					return fmt.Errorf("invalid email format: %q", opts.Email)
 				}
+			}
+			if err := utils.ValidateComment(opts.Comment); err != nil {
+				return err
 			}
 			createView := &create.CreateView{
 				Email:    opts.Email,

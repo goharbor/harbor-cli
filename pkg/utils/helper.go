@@ -103,6 +103,17 @@ func ValidateUserName(username string) bool {
 	return len(username) >= 1 && len(username) <= 255 && !strings.ContainsAny(username, `,"~#%$`)
 }
 
+// MaxUserCommentLength is the longest user comment Harbor accepts, in bytes.
+const MaxUserCommentLength = 30
+
+// ValidateComment checks that a user comment fits Harbor's length limit.
+func ValidateComment(comment string) error {
+	if len(comment) > MaxUserCommentLength {
+		return fmt.Errorf("comment must be at most %d bytes", MaxUserCommentLength)
+	}
+	return nil
+}
+
 func ValidateEmail(email string) bool {
 	pattern := `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
 	re := regexp.MustCompile(pattern)
