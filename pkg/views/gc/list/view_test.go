@@ -67,6 +67,8 @@ func TestParseParameters(t *testing.T) {
 		{name: "some fields", raw: `{"dry_run":true}`, want: gcParameters{DryRun: &yes}},
 		{name: "empty", raw: "", want: gcParameters{}},
 		{name: "malformed", raw: `{"dry_run":`, want: gcParameters{}},
+		{name: "wrong type keeps the other fields", raw: `{"dry_run":"yes","workers":3}`, want: gcParameters{Workers: &workers}},
+		{name: "null value", raw: `{"dry_run":null,"delete_untagged":true}`, want: gcParameters{DeleteUntagged: &yes}},
 	}
 
 	for _, tt := range tests {

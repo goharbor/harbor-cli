@@ -42,9 +42,9 @@ const placeholder = "-"
 // gcParameters holds the job parameters shown in the table. Harbor sends
 // them as a JSON string in job_parameters.
 type gcParameters struct {
-	DryRun         *bool `json:"dry_run"`
-	DeleteUntagged *bool `json:"delete_untagged"`
-	Workers        *int  `json:"workers"`
+	DryRun         *bool
+	DeleteUntagged *bool
+	Workers        *int
 }
 
 // ListGCHistory shows the garbage collection runs as a table.
@@ -92,17 +92,32 @@ func historyRows(history []*models.GCHistory) ([]table.Row, error) {
 	return rows, nil
 }
 
-// parseParameters reads the job parameters. A missing or malformed value
-// leaves the matching field nil, so the table shows a placeholder.
+// parseParameters reads the job parameters. Each value is decoded on its
+// own, so a missing or malformed value leaves only its field nil and the
+// table shows a placeholder for it.
 func parseParameters(raw string) gcParameters {
-	var params gcParameters
-	if raw == "" {
-		return params
-	}
-	if err := json.Unmarshal([]byte(raw), &params); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
 		return gcParameters{}
 	}
-	return params
+	return gcParameters{
+		DryRun:         decodeField[bool](fields["dry_run"]),
+		DeleteUntagged: decodeField[bool](fields["delete_untagged"]),
+		Workers:        decodeField[int](fields["workers"]),
+	}
+}
+
+// decodeField returns nil when the value is missing, null or of the wrong
+// type.
+func decodeField[T any](raw json.RawMessage) *T {
+	if raw == nil || string(raw) == "null" {
+		return nil
+	}
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil
+	}
+	return &v
 }
 
 func boolCell(v *bool) string {

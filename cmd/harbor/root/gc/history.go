@@ -49,13 +49,17 @@ func HistoryCommand() *cobra.Command {
 				return fmt.Errorf("failed to get GC history: %v", utils.ParseHarborErrorMsg(err))
 			}
 
+			if formatFlag := viper.GetString("output-format"); formatFlag != "" {
+				// Print an empty list as [] rather than null.
+				if history == nil {
+					history = []*models.GCHistory{}
+				}
+				return utils.PrintFormat(history, formatFlag)
+			}
+
 			if len(history) == 0 {
 				fmt.Println("No GC history found")
 				return nil
-			}
-
-			if formatFlag := viper.GetString("output-format"); formatFlag != "" {
-				return utils.PrintFormat(history, formatFlag)
 			}
 			return list.ListGCHistory(history)
 		},

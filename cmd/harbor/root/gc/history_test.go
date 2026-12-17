@@ -15,30 +15,53 @@ package gc
 
 import (
 	"errors"
+	"io"
+	"os"
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/testutil"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestHistoryCommand_InvalidPagination(t *testing.T) {
 	tests := []struct {
-		name  string
-		flags []string
+		name    string
+		flags   []string
+		wantErr string
 	}{
-		{name: "page below 1", flags: []string{"--page", "0"}},
-		{name: "negative page size", flags: []string{"--page-size", "-1"}},
-		{name: "page size too large", flags: []string{"--page-size", "101"}},
+		{name: "page below 1", flags: []string{"--page", "0"}, wantErr: "page number must be greater than or equal to 1"},
+		{name: "negative page size", flags: []string{"--page-size", "-1"}, wantErr: "page size must be greater than or equal to 0"},
+		{name: "page size too large", flags: []string{"--page-size", "101"}, wantErr: "page size should be less than or equal to 100"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Error(t, testutil.TestCmd(t, HistoryCommand, tt.flags...))
+			assert.EqualError(t, testutil.TestCmd(t, HistoryCommand, tt.flags...), tt.wantErr)
 		})
 	}
+}
+
+func TestHistoryCommand_EmptyHistoryWithOutputFormat(t *testing.T) {
+	stubListGCHistory(t, 0)
+	viper.Set("output-format", "json")
+	t.Cleanup(func() { viper.Set("output-format", "") })
+
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	stdout := os.Stdout
+	os.Stdout = w
+	runErr := testutil.TestCmd(t, HistoryCommand)
+	os.Stdout = stdout
+	require.NoError(t, w.Close())
+	out, err := io.ReadAll(r)
+	require.NoError(t, err)
+
+	require.NoError(t, runErr)
+	assert.Equal(t, "[]\n", string(out))
 }
 
 // stubListGCHistory serves runs in pages and records the pages requested.
