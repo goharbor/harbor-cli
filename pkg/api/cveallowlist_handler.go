@@ -53,28 +53,64 @@ func parseExpireDate(date string) (int64, error) {
 	return t.Unix(), nil
 }
 
+// mergeAllowlistItems returns the existing allowlist items followed by the
+// comma-separated CVE IDs in ids that are not already in the list. Blank IDs
+// are skipped, since Harbor rejects empty and duplicate CVE IDs.
+func mergeAllowlistItems(existing []*models.CVEAllowlistItem, ids string) []*models.CVEAllowlistItem {
+	items := make([]*models.CVEAllowlistItem, 0, len(existing))
+	seen := make(map[string]struct{}, len(existing))
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		items = append(items, &models.CVEAllowlistItem{CVEID: id})
+	}
+
+	for _, item := range existing {
+		if item != nil {
+			add(item.CVEID)
+		}
+	}
+	for _, id := range strings.Split(ids, ",") {
+		add(id)
+	}
+	return items
+}
+
 func UpdateSystemCve(opts update.UpdateView) error {
 	ctx, client, err := utils.ContextWithClient()
 	if err != nil {
 		return err
 	}
-	var unixTimestamp int64
+	// Harbor treats expires_at 0 as already expired, so an allowlist that
+	// never expires leaves the field out.
+	var expiresAt *int64
 	if opts.IsExpire {
-		unixTimestamp, err = parseExpireDate(opts.ExpireDate)
+		unixTimestamp, err := parseExpireDate(opts.ExpireDate)
 		if err != nil {
 			return err
 		}
-	} else {
-		unixTimestamp = 0
+		expiresAt = &unixTimestamp
 	}
 
-	var items []*models.CVEAllowlistItem
-	cveIds := strings.Split(opts.CveId, ",")
-	for _, id := range cveIds {
-		id = strings.TrimSpace(id)
-		items = append(items, &models.CVEAllowlistItem{CVEID: id})
+	// Harbor replaces the whole system allowlist on PUT, so send the current
+	// items along with the new ones.
+	current, err := ListSystemCve()
+	if err != nil {
+		return fmt.Errorf("failed to get the current CVE allowlist: %w", err)
 	}
-	response, err := client.SystemCVEAllowlist.PutSystemCVEAllowlist(ctx, &system_cve_allowlist.PutSystemCVEAllowlistParams{Allowlist: &models.CVEAllowlist{Items: items, ExpiresAt: &unixTimestamp}})
+	var existing []*models.CVEAllowlistItem
+	if current.Payload != nil {
+		existing = current.Payload.Items
+	}
+	items := mergeAllowlistItems(existing, opts.CveId)
+
+	response, err := client.SystemCVEAllowlist.PutSystemCVEAllowlist(ctx, &system_cve_allowlist.PutSystemCVEAllowlistParams{Allowlist: &models.CVEAllowlist{Items: items, ExpiresAt: expiresAt}})
 	if err != nil {
 		return err
 	}
