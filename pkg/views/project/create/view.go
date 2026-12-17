@@ -20,7 +20,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
+	v2client "github.com/goharbor/go-client/pkg/sdk/v2.0/client"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/registry"
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
@@ -41,14 +43,28 @@ func getRegistryList() (*registry.ListRegistriesOK, error) {
 		log.Errorf("failed to initialize client: %v", err)
 		return nil, err
 	}
-	ctx := context.Background()
-	var response *registry.ListRegistriesOK
-	response, err = client.Registry.ListRegistries(ctx, &registry.ListRegistriesParams{})
-	if err != nil {
-		return nil, err
-	}
+	return listAllRegistries(context.Background(), client)
+}
 
-	return response, nil
+// listAllRegistries reads every page of registries. Without a page size
+// Harbor returns only the first 10, so the registry choice for a proxy cache
+// project would leave out all others.
+func listAllRegistries(ctx context.Context, client *v2client.HarborAPI) (*registry.ListRegistriesOK, error) {
+	pageSize := utils.MaxPageSize
+	registries := []*models.Registry{}
+	for page := int64(1); ; page++ {
+		response, err := client.Registry.ListRegistries(ctx, &registry.ListRegistriesParams{
+			Page:     &page,
+			PageSize: &pageSize,
+		})
+		if err != nil {
+			return nil, err
+		}
+		registries = append(registries, response.Payload...)
+		if int64(len(response.Payload)) < pageSize {
+			return &registry.ListRegistriesOK{XTotalCount: int64(len(registries)), Payload: registries}, nil
+		}
+	}
 }
 
 func CreateProjectView(createView *CreateView) error {
