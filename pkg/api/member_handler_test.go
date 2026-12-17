@@ -25,11 +25,11 @@ import (
 
 func TestDeleteAllMember_ListMembersError(t *testing.T) {
 	// Save original and restore after test
-	originalListMembers := listMembersFunc
-	defer func() { listMembersFunc = originalListMembers }()
+	originalListMembers := listAllMembersFunc
+	defer func() { listAllMembersFunc = originalListMembers }()
 
 	// Mock ListMembers to return an error
-	listMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
+	listAllMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
 		return nil, errors.New("connection refused")
 	}
 
@@ -41,11 +41,11 @@ func TestDeleteAllMember_ListMembersError(t *testing.T) {
 }
 
 func TestDeleteAllMember_NoMembers(t *testing.T) {
-	originalListMembers := listMembersFunc
-	defer func() { listMembersFunc = originalListMembers }()
+	originalListMembers := listAllMembersFunc
+	defer func() { listAllMembersFunc = originalListMembers }()
 
 	// Mock ListMembers to return empty list
-	listMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
+	listAllMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
 		return &member.ListProjectMembersOK{
 			Payload: []*models.ProjectMemberEntity{},
 		}, nil
@@ -58,15 +58,15 @@ func TestDeleteAllMember_NoMembers(t *testing.T) {
 }
 
 func TestDeleteAllMember_Success(t *testing.T) {
-	originalListMembers := listMembersFunc
+	originalListMembers := listAllMembersFunc
 	originalDeleteMember := deleteMemberFunc
 	defer func() {
-		listMembersFunc = originalListMembers
+		listAllMembersFunc = originalListMembers
 		deleteMemberFunc = originalDeleteMember
 	}()
 
 	// Mock ListMembers to return two members
-	listMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
+	listAllMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
 		return &member.ListProjectMembersOK{
 			Payload: []*models.ProjectMemberEntity{
 				{ID: 1, EntityName: "user1"},
@@ -86,15 +86,15 @@ func TestDeleteAllMember_Success(t *testing.T) {
 }
 
 func TestDeleteAllMember_DeleteError(t *testing.T) {
-	originalListMembers := listMembersFunc
+	originalListMembers := listAllMembersFunc
 	originalDeleteMember := deleteMemberFunc
 	defer func() {
-		listMembersFunc = originalListMembers
+		listAllMembersFunc = originalListMembers
 		deleteMemberFunc = originalDeleteMember
 	}()
 
 	// Mock ListMembers to return one member
-	listMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
+	listAllMembersFunc = func(projectNameOrID, memberName string, isName bool) (*member.ListProjectMembersOK, error) {
 		return &member.ListProjectMembersOK{
 			Payload: []*models.ProjectMemberEntity{
 				{ID: 1, EntityName: "user1"},
