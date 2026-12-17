@@ -15,6 +15,7 @@
 package user
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -26,6 +27,10 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
+
+var readPassword = term.ReadPassword
+
+const passwordForbiddenMsg = "Permission denied: Admin privileges are required to execute this command."
 
 func UserPasswordChangeCmd() *cobra.Command {
 	var passwordStdin bool
@@ -43,6 +48,16 @@ func UserPasswordChangeCmd() *cobra.Command {
 
 			// Resolve user ID: flag > positional arg > interactive prompt
 			if userID != 0 {
+				exists, err := api.UserExists(userID)
+				if err != nil {
+					if isUnauthorizedError(err) {
+						return errors.New(passwordForbiddenMsg)
+					}
+					return fmt.Errorf("failed to get user id for '%d': %w", userID, err)
+				}
+				if !exists {
+					return fmt.Errorf("failed to get user id for '%d': user %d %w", userID, userID, api.ErrUserNotFound)
+				}
 				userId = userID
 			} else if len(args) > 0 {
 				userId, err = api.GetUsersIdByName(args[0])
@@ -63,12 +78,12 @@ func UserPasswordChangeCmd() *cobra.Command {
 
 			if passwordStdin {
 				fmt.Println("New Password: ")
-				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
+				passwordBytes, err := readPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
 				if err != nil {
 					return fmt.Errorf("failed to read password from stdin: %v", err)
 				}
 				fmt.Println("Confirm Password: ")
-				confirmBytes, err := term.ReadPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
+				confirmBytes, err := readPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
 				if err != nil {
 					return fmt.Errorf("failed to read confirmation password from stdin: %v", err)
 				}
@@ -88,7 +103,7 @@ func UserPasswordChangeCmd() *cobra.Command {
 			err = api.ResetPassword(userId, opts)
 			if err != nil {
 				if isUnauthorizedError(err) {
-					return fmt.Errorf("Permission denied: Admin privileges are required to execute this command.")
+					return errors.New(passwordForbiddenMsg)
 				}
 				return fmt.Errorf("failed to reset user password: %v", err)
 			}
