@@ -37,12 +37,13 @@ import (
 // "username=~v" is a substring match, and a value starting with [, { or ( is
 // rejected as a range or list.
 type fakeUserServer struct {
-	mu          sync.Mutex
-	users       map[string]int64
-	forbidden   bool
-	unfiltered  int
-	listQueries []string
-	deletedIDs  []int64
+	mu             sync.Mutex
+	users          map[string]int64
+	forbidden      bool
+	unfiltered     int
+	listQueries    []string
+	deletedIDs     []int64
+	passwordResets map[int64]string
 }
 
 func (f *fakeUserServer) hasID(id int64) bool {
@@ -125,7 +126,28 @@ func useFakeUserServer(t *testing.T, users map[string]int64) *fakeUserServer {
 		}
 
 		idPart, isItem := strings.CutPrefix(r.URL.Path, "/api/v2.0/users/")
+		pwIDPart, isPassword := strings.CutSuffix(idPart, "/password")
 		switch {
+		case isItem && isPassword && r.Method == http.MethodPut:
+			id, err := strconv.ParseInt(pwIDPart, 10, 64)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if !f.hasID(id) {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			var req models.PasswordReq
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if f.passwordResets == nil {
+				f.passwordResets = map[int64]string{}
+			}
+			f.passwordResets[id] = req.NewPassword
+			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v2.0/users":
 			f.list(w, r)
 		case isItem && (r.Method == http.MethodGet || r.Method == http.MethodDelete):
