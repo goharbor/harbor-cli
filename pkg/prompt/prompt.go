@@ -341,6 +341,9 @@ func GetActiveContextFromUser() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if len(config.Credentials) == 0 {
+		return "", errors.New("no contexts found")
+	}
 	var cxlist []api.ContextListView
 	for _, cred := range config.Credentials {
 		cx := api.ContextListView{Name: cred.Name, Username: cred.Username, Server: cred.ServerAddress}

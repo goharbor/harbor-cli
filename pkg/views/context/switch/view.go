@@ -17,7 +17,6 @@ package list
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -26,6 +25,10 @@ import (
 )
 
 func ContextList(contexts []api.ContextListView, activeContext string) (string, error) {
+	if len(contexts) == 0 {
+		return "", errors.New("no contexts found")
+	}
+
 	itemsList := make([]list.Item, len(contexts))
 
 	for i, ctx := range contexts {
@@ -38,16 +41,23 @@ func ContextList(contexts []api.ContextListView, activeContext string) (string, 
 	m := selection.NewModel(itemsList, "Context")
 
 	p, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
-
 	if err != nil {
-		fmt.Println("Error running program:", err)
-		os.Exit(1)
+		return "", fmt.Errorf("error running selection program: %w", err)
 	}
 
-	if p, ok := p.(selection.Model); ok {
-		// Removing the initial spaces
-		return p.Choice[2:], nil
-	} else {
-		return "", errors.New("invalid program")
+	return selectedContext(p)
+}
+
+// selectedContext extracts the chosen context name from a finished selection
+// model and strips the 2-character active/inactive prefix without panicking on
+// aborted or empty selections.
+func selectedContext(m tea.Model) (string, error) {
+	choice, err := selection.Selected(m)
+	if err != nil {
+		return "", err
 	}
+	if len(choice) < 2 {
+		return choice, nil
+	}
+	return choice[2:], nil
 }
