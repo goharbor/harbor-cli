@@ -158,6 +158,16 @@ func DeleteTag(projectName, repoName, reference, tag string) error {
 
 // ListTags lists all tags of a specific artifact.
 func ListTags(projectName, repoName, reference string) (*artifact.ListTagsOK, error) {
+	return listTags(projectName, repoName, reference, nil)
+}
+
+// ListTagsWithImmutableStatus asks Harbor to evaluate each tag's immutability.
+func ListTagsWithImmutableStatus(projectName, repoName, reference string) (*artifact.ListTagsOK, error) {
+	withImmutableStatus := true
+	return listTags(projectName, repoName, reference, &withImmutableStatus)
+}
+
+func listTags(projectName, repoName, reference string, withImmutableStatus *bool) (*artifact.ListTagsOK, error) {
 	ctx, client, err := utils.ContextWithClient()
 	if err != nil {
 		return &artifact.ListTagsOK{}, err
@@ -167,11 +177,12 @@ func ListTags(projectName, repoName, reference string) (*artifact.ListTagsOK, er
 	allTags := &artifact.ListTagsOK{}
 	for page := int64(1); ; page++ {
 		resp, err := client.Artifact.ListTags(ctx, &artifact.ListTagsParams{
-			ProjectName:    projectName,
-			RepositoryName: encodeRepoName(repoName),
-			Reference:      reference,
-			Page:           &page,
-			PageSize:       &pageSize,
+			ProjectName:         projectName,
+			RepositoryName:      encodeRepoName(repoName),
+			Reference:           reference,
+			Page:                &page,
+			PageSize:            &pageSize,
+			WithImmutableStatus: withImmutableStatus,
 		})
 		if err != nil {
 			log.Errorf("Failed to list tags: %v", err)
