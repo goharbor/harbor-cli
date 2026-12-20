@@ -52,13 +52,25 @@ func (r *recordingKeyring) Set(service, user, password string) error {
 	return r.MockKeyring.Set(service, user, password)
 }
 
+// saveKeyringState puts the package-level keyring state back as the test found
+// it, including the lazy-init Once, so later tests still initialise normally.
+func saveKeyringState(t *testing.T) {
+	t.Helper()
+	prev := keyringProvider
+	t.Cleanup(func() {
+		keyringProvider = prev
+		keyringProviderOnce = sync.Once{}
+		if prev != nil {
+			keyringProviderOnce.Do(func() {})
+		}
+	})
+}
+
 // useKeyring installs p as the keyring provider for the duration of the test.
 func useKeyring(t *testing.T, p KeyringProvider) {
 	t.Helper()
-	prev := keyringProvider
-	keyringProviderOnce.Do(func() {})
+	saveKeyringState(t)
 	SetKeyringProvider(p)
-	t.Cleanup(func() { keyringProvider = prev })
 }
 
 func newRecordingKeyring(t *testing.T) *recordingKeyring {
@@ -133,13 +145,8 @@ func TestGetEncryptionKey_GenerateFailureKeepsCause(t *testing.T) {
 func TestSetKeyringProvider_NotReplacedByLazyInit(t *testing.T) {
 	// With the variable set, lazy init cannot reach the system keyring.
 	t.Setenv("HARBOR_ENCRYPTION_KEY", "unused")
-	prevProvider := keyringProvider
+	saveKeyringState(t)
 	keyringProviderOnce = sync.Once{}
-	t.Cleanup(func() {
-		keyringProvider = prevProvider
-		keyringProviderOnce = sync.Once{}
-		keyringProviderOnce.Do(func() {})
-	})
 
 	mock := NewMockKeyring()
 	SetKeyringProvider(mock)
