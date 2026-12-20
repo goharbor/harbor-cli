@@ -18,6 +18,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -28,6 +29,10 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/zalando/go-keyring"
 )
+
+// ErrKeyNotFound is returned by a KeyringProvider when no value is stored.
+// Any other error from Get means the keyring could not be read.
+var ErrKeyNotFound = errors.New("key not found")
 
 type KeyringProvider interface {
 	Set(service, user, password string) error
@@ -51,7 +56,11 @@ func (s *SystemKeyring) Set(service, user, password string) error {
 }
 
 func (s *SystemKeyring) Get(service, user string) (string, error) {
-	return keyring.Get(service, user)
+	value, err := keyring.Get(service, user)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return "", fmt.Errorf("%w: %w", ErrKeyNotFound, err)
+	}
+	return value, err
 }
 
 func (s *SystemKeyring) Delete(service, user string) error {
@@ -75,6 +84,9 @@ func (f *FileKeyring) Set(service, user, password string) error {
 func (f *FileKeyring) Get(service, user string) (string, error) {
 	filename := filepath.Join(f.BaseDir, sanitizeFilename(service+"_"+user))
 	data, err := os.ReadFile(filename)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("%w: %w", ErrKeyNotFound, err)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -112,7 +124,7 @@ func (e *EnvironmentKeyring) Set(service, user, password string) error {
 func (e *EnvironmentKeyring) Get(service, user string) (string, error) {
 	value := os.Getenv(e.EnvVarName)
 	if value == "" {
-		return "", fmt.Errorf("environment variable %s not found or empty", e.EnvVarName)
+		return "", fmt.Errorf("%w: environment variable %s not found or empty", ErrKeyNotFound, e.EnvVarName)
 	}
 	return value, nil
 }
@@ -158,6 +170,9 @@ func GetKeyringProvider() KeyringProvider {
 }
 
 func SetKeyringProvider(provider KeyringProvider) {
+	// Without this, the first ensureKeyringProvider call would replace the
+	// provider that was just set.
+	keyringProviderOnce.Do(func() {})
 	keyringProvider = provider
 }
 
@@ -170,6 +185,10 @@ func GenerateEncryptionKey() error {
 	if err == nil && existingKey != "" {
 		return nil
 	}
+	if err != nil && !errors.Is(err, ErrKeyNotFound) {
+		// The key may exist but be unreadable; writing a new one would replace it.
+		return fmt.Errorf("failed to read existing encryption key: %w", err)
+	}
 
 	key := make([]byte, 32) // AES-256 key
 	if _, err := rand.Read(key); err != nil {
@@ -181,10 +200,13 @@ func GenerateEncryptionKey() error {
 func GetEncryptionKey() ([]byte, error) {
 	ensureKeyringProvider()
 	keyBase64, err := keyringProvider.Get(KeyringService, KeyringUser)
+	if err != nil && !errors.Is(err, ErrKeyNotFound) {
+		return nil, fmt.Errorf("failed to retrieve encryption key: %w", err)
+	}
 	if err != nil || keyBase64 == "" {
 		// Attempt to generate a new key if not found
 		if genErr := GenerateEncryptionKey(); genErr != nil {
-			return nil, fmt.Errorf("failed to retrieve or generate encryption key: %w", err)
+			return nil, fmt.Errorf("failed to retrieve or generate encryption key: %w", genErr)
 		}
 		keyBase64, err = keyringProvider.Get(KeyringService, KeyringUser)
 		if err != nil {
