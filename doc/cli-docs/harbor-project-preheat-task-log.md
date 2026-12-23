@@ -10,7 +10,7 @@ weight: 25
 
 ### Synopsis
 
-Print the task log as plain text by default. CSV output includes the task ID and the complete log in one record.
+Print the task log as plain text by default. CSV output includes the task ID and log in one record. CSV prefixes logs that could be interpreted as spreadsheet formulas with 'log: '.
 
 ```sh
 harbor project preheat task log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID] [flags]

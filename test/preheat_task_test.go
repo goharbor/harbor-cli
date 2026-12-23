@@ -37,7 +37,28 @@ func TestPreheatTasks(t *testing.T) {
 	const path = "/api/v2.0/projects/library/preheat/policies/warm-cache/executions/42/tasks"
 	const logText = "resolving image, tag \"v1\"\ncache hit"
 	const selectionPath = "/api/v2.0/projects/library/preheat/policies/warm-cache/executions/43/tasks"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	logs := map[string]struct{ text, csvCell string }{
+		"17": {logText, logText},
+		"19": {"=status", "log: =status"},
+		"20": {"+", "log: +"},
+		"21": {"-progress", "log: -progress"},
+		"22": {"@phase", "log: @phase"},
+		"23": {" \tready", "log:  \tready"},
+		"24": {"\rphase", "log: \rphase"},
+		"25": {"\nphase", "log: \nphase"},
+		"26": {" \ufeff＝status", "log:  \ufeff＝status"},
+		"27": {"  ready\n=progress", "  ready\n=progress"},
+		"28": {"", ""},
+	}
+	mux := http.NewServeMux()
+	for id, entry := range logs {
+		mux.HandleFunc("GET "+path+"/"+id+"/logs", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			_, err := io.WriteString(w, entry.text)
+			assert.NoError(t, err)
+		})
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -61,15 +82,12 @@ func TestPreheatTasks(t *testing.T) {
 		case selectionPath + "/96/logs":
 			w.Header().Set("Content-Type", "text/plain")
 			fmt.Fprint(w, "selected task 96")
-		case path + "/17/logs":
-			w.Header().Set("Content-Type", "text/plain")
-			_, err := io.WriteString(w, logText)
-			assert.NoError(t, err)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			fmt.Fprint(w, `{"errors":[{"code":"NOT_FOUND","message":"task not found"}]}`)
 		}
-	}))
+	})
+	server := httptest.NewServer(mux)
 	defer server.Close()
 
 	utils.ClientOnce.Do(func() {
@@ -99,6 +117,9 @@ func TestPreheatTasks(t *testing.T) {
 	out, err = run("log", "library", "warm-cache", "42", "17")
 	require.NoError(t, err)
 	assert.Equal(t, logText, out)
+	out, err = run("log", "library", "warm-cache", "42", "19")
+	require.NoError(t, err)
+	assert.Equal(t, "=status", out)
 
 	t.Run("select second task", func(t *testing.T) {
 		t.Setenv("TERM", "dumb") // The accessible prompt accepts a numbered option.
@@ -123,11 +144,15 @@ func TestPreheatTasks(t *testing.T) {
 		viper.Set("output-format", "csv")
 		t.Cleanup(func() { viper.Set("output-format", previous) })
 
-		output, err := run("log", "library", "warm-cache", "42", "17")
-		require.NoError(t, err)
-		records, err := csv.NewReader(strings.NewReader(output)).ReadAll()
-		require.NoError(t, err)
-		assert.Equal(t, [][]string{{"task_id", "log"}, {"17", logText}}, records)
+		for id, entry := range logs {
+			t.Run(id, func(t *testing.T) {
+				output, err := run("log", "library", "warm-cache", "42", id)
+				require.NoError(t, err)
+				records, err := csv.NewReader(strings.NewReader(output)).ReadAll()
+				require.NoError(t, err)
+				assert.Equal(t, [][]string{{"task_id", "log"}, {id, entry.csvCell}}, records)
+			})
+		}
 	})
 
 	_, err = run("log", "library", "warm-cache", "42")

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"unicode"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/cmd/harbor/root/project/preheat/execution"
@@ -92,9 +93,10 @@ func listTasksCommand() *cobra.Command {
 
 func taskLogCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:     "log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID]",
-		Short:   "Print the log of a preheat task",
-		Long:    "Print the task log as plain text by default. CSV output includes the task ID and the complete log in one record.",
+		Use:   "log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID]",
+		Short: "Print the log of a preheat task",
+		Long: "Print the task log as plain text by default. CSV output includes the task ID and log in one record. " +
+			"CSV prefixes logs that could be interpreted as spreadsheet formulas with 'log: '.",
 		Example: "  harbor project preheat task log library warm-cache 42 17",
 		Args:    cobra.MaximumNArgs(4),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -122,7 +124,7 @@ func taskLogCommand() *cobra.Command {
 			if format == "csv" {
 				return csv.NewWriter(cmd.OutOrStdout()).WriteAll([][]string{
 					{"task_id", "log"},
-					{strconv.FormatInt(taskID, 10), logText},
+					{strconv.FormatInt(taskID, 10), csvLogCell(logText)},
 				})
 			}
 			if format != "" {
@@ -132,6 +134,20 @@ func taskLogCommand() *cobra.Command {
 			return err
 		},
 	}
+}
+
+func csvLogCell(text string) string {
+	// Some spreadsheet importers ignore leading whitespace and invisible characters.
+	for _, r := range text {
+		switch r {
+		case '=', '+', '-', '@', '＝', '＋', '－', '＠', '\t', '\r', '\n':
+			return "log: " + text
+		}
+		if !unicode.IsSpace(r) && !unicode.In(r, unicode.Cc, unicode.Cf) {
+			break
+		}
+	}
+	return text
 }
 
 func selectTask(ref execution.Reference) (int64, error) {
