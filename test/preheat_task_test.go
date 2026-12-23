@@ -15,23 +15,28 @@ package test
 
 import (
 	"bytes"
+	"encoding/csv"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/harbor"
 	"github.com/goharbor/harbor-cli/cmd/harbor/root/project"
 	"github.com/goharbor/harbor-cli/pkg/utils"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPreheatTasks(t *testing.T) {
 	const path = "/api/v2.0/projects/library/preheat/policies/warm-cache/executions/42/tasks"
-	const logText = "resolving image\ncache hit"
+	const logText = "resolving image, tag \"v1\"\ncache hit"
+	const selectionPath = "/api/v2.0/projects/library/preheat/policies/warm-cache/executions/43/tasks"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		w.Header().Set("Content-Type", "application/json")
@@ -49,6 +54,13 @@ func TestPreheatTasks(t *testing.T) {
 			assert.Equal(t, "status=Success", r.URL.Query().Get("q"))
 			assert.Equal(t, "-id", r.URL.Query().Get("sort"))
 			fmt.Fprint(w, `[{"id":17,"status":"Success","extra_attrs":{"artifact":"library/app:v1"}}]`)
+		case selectionPath:
+			assert.Equal(t, "1", r.URL.Query().Get("page"))
+			assert.Equal(t, "100", r.URL.Query().Get("page_size"))
+			fmt.Fprint(w, `[{"id":17},{"id":96}]`)
+		case selectionPath + "/96/logs":
+			w.Header().Set("Content-Type", "text/plain")
+			fmt.Fprint(w, "selected task 96")
 		case path + "/17/logs":
 			w.Header().Set("Content-Type", "text/plain")
 			_, err := io.WriteString(w, logText)
@@ -87,6 +99,36 @@ func TestPreheatTasks(t *testing.T) {
 	out, err = run("log", "library", "warm-cache", "42", "17")
 	require.NoError(t, err)
 	assert.Equal(t, logText, out)
+
+	t.Run("select second task", func(t *testing.T) {
+		t.Setenv("TERM", "dumb") // The accessible prompt accepts a numbered option.
+		input, writer, err := os.Pipe()
+		require.NoError(t, err)
+		defer input.Close()
+		_, err = io.WriteString(writer, "2\n")
+		require.NoError(t, writer.Close())
+		require.NoError(t, err)
+
+		previous := os.Stdin
+		os.Stdin = input
+		defer func() { os.Stdin = previous }()
+
+		output, err := run("log", "library", "warm-cache", "43")
+		require.NoError(t, err)
+		assert.Equal(t, "selected task 96", output)
+	})
+
+	t.Run("CSV log", func(t *testing.T) {
+		previous := viper.Get("output-format")
+		viper.Set("output-format", "csv")
+		t.Cleanup(func() { viper.Set("output-format", previous) })
+
+		output, err := run("log", "library", "warm-cache", "42", "17")
+		require.NoError(t, err)
+		records, err := csv.NewReader(strings.NewReader(output)).ReadAll()
+		require.NoError(t, err)
+		assert.Equal(t, [][]string{{"task_id", "log"}, {"17", logText}}, records)
+	})
 
 	_, err = run("log", "library", "warm-cache", "42")
 	require.ErrorContains(t, err, "no preheat tasks")

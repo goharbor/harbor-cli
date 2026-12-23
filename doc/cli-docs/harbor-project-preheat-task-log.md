@@ -8,6 +8,10 @@ weight: 25
 
 ##### Print the log of a preheat task
 
+### Synopsis
+
+Print the task log as plain text by default. CSV output includes the task ID and the complete log in one record.
+
 ```sh
 harbor project preheat task log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID] [flags]
 ```

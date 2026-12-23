@@ -14,13 +14,14 @@
 package preheat
 
 import (
+	"encoding/csv"
 	"fmt"
 	"io"
 	"strconv"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
+	"github.com/goharbor/harbor-cli/cmd/harbor/root/project/preheat/execution"
 	"github.com/goharbor/harbor-cli/pkg/api"
-	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	taskview "github.com/goharbor/harbor-cli/pkg/views/preheat/task"
 	"github.com/spf13/cobra"
@@ -34,55 +35,18 @@ func TaskCommand() *cobra.Command {
 	return cmd
 }
 
-type taskExecution struct {
-	project string
-	policy  string
-	id      int64
-}
-
-func resolveTaskExecution(cmd *cobra.Command, args []string) (taskExecution, error) {
-	var ref taskExecution
-	byID, err := cmd.Flags().GetBool("id")
-	if err != nil {
-		return ref, err
-	}
-	switch {
-	case len(args) == 0 && byID:
-		return ref, fmt.Errorf("provide a project ID when using --id")
-	case len(args) == 0:
-		ref.project, err = prompt.GetProjectNameFromUser()
-	case byID:
-		project, err := api.GetProject(args[0], true)
-		if err != nil {
-			return ref, fmt.Errorf("resolve project ID: %s", utils.ParseHarborErrorMsg(err))
-		}
-		ref.project = project.Payload.Name
-	default:
-		ref.project = args[0]
-	}
-	if err != nil {
-		return ref, err
-	}
-	if len(args) > 1 {
-		ref.policy = args[1]
-	} else {
-		ref.policy, err = prompt.GetPreheatPolicyNameFromUser(ref.project)
-		if err != nil {
-			return ref, err
-		}
-	}
-	if len(args) > 2 {
-		ref.id, err = parsePreheatID("execution", args[2])
-	} else {
-		ref.id, err = prompt.GetPreheatPolicyExecIDFromUser(ref.project, ref.policy)
+func resolveTaskExecution(cmd *cobra.Command, args []string) (execution.Reference, error) {
+	ref, err := execution.Resolve(cmd, args)
+	if err == nil && ref.ID <= 0 {
+		return ref, fmt.Errorf("execution ID must be a positive integer, got %d", ref.ID)
 	}
 	return ref, err
 }
 
-func parsePreheatID(kind, value string) (int64, error) {
+func parseTaskID(value string) (int64, error) {
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("%s ID must be a positive integer, got %q", kind, value)
+		return 0, fmt.Errorf("task ID must be a positive integer, got %q", value)
 	}
 	return id, nil
 }
@@ -105,7 +69,7 @@ func listTasksCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			tasks, err := api.ListPreheatTasks(ref.project, ref.policy, ref.id, opts)
+			tasks, err := api.ListPreheatTasks(ref.Project, ref.Policy, ref.ID, opts)
 			if err != nil {
 				return fmt.Errorf("list preheat tasks: %s", utils.ParseHarborErrorMsg(err))
 			}
@@ -130,12 +94,13 @@ func taskLogCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID]",
 		Short:   "Print the log of a preheat task",
+		Long:    "Print the task log as plain text by default. CSV output includes the task ID and the complete log in one record.",
 		Example: "  harbor project preheat task log library warm-cache 42 17",
 		Args:    cobra.MaximumNArgs(4),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format := viper.GetString("output-format")
-			if format != "" && format != "json" && format != "yaml" {
-				return fmt.Errorf("preheat task logs support plain text, JSON, or YAML")
+			if format != "" && format != "json" && format != "yaml" && format != "csv" {
+				return fmt.Errorf("preheat task logs support plain text, JSON, YAML, or CSV")
 			}
 			ref, err := resolveTaskExecution(cmd, args)
 			if err != nil {
@@ -143,16 +108,22 @@ func taskLogCommand() *cobra.Command {
 			}
 			var taskID int64
 			if len(args) == 4 {
-				taskID, err = parsePreheatID("task", args[3])
+				taskID, err = parseTaskID(args[3])
 			} else {
-				taskID, err = ref.selectTask()
+				taskID, err = selectTask(ref)
 			}
 			if err != nil {
 				return err
 			}
-			logText, err := api.GetPreheatTaskLog(ref.project, ref.policy, ref.id, taskID)
+			logText, err := api.GetPreheatTaskLog(ref.Project, ref.Policy, ref.ID, taskID)
 			if err != nil {
 				return fmt.Errorf("get preheat task log: %s", utils.ParseHarborErrorMsg(err))
+			}
+			if format == "csv" {
+				return csv.NewWriter(cmd.OutOrStdout()).WriteAll([][]string{
+					{"task_id", "log"},
+					{strconv.FormatInt(taskID, 10), logText},
+				})
 			}
 			if format != "" {
 				return utils.PrintFormat(logText, format)
@@ -163,10 +134,10 @@ func taskLogCommand() *cobra.Command {
 	}
 }
 
-func (ref taskExecution) selectTask() (int64, error) {
+func selectTask(ref execution.Reference) (int64, error) {
 	var tasks []*models.Task
 	for page := int64(1); ; page++ {
-		batch, err := api.ListPreheatTasks(ref.project, ref.policy, ref.id, api.ListFlags{Page: page, PageSize: utils.MaxPageSize})
+		batch, err := api.ListPreheatTasks(ref.Project, ref.Policy, ref.ID, api.ListFlags{Page: page, PageSize: utils.MaxPageSize})
 		if err != nil {
 			return 0, fmt.Errorf("list preheat tasks: %s", utils.ParseHarborErrorMsg(err))
 		}

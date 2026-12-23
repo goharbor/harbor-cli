@@ -17,7 +17,6 @@ import (
 	"fmt"
 
 	"github.com/goharbor/harbor-cli/pkg/api"
-	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/goharbor/harbor-cli/pkg/views/preheat/execution/list"
 	log "github.com/sirupsen/logrus"
@@ -27,7 +26,6 @@ import (
 
 func ListExecutionCommand() *cobra.Command {
 	var opts api.ListFlags
-	var isID bool
 
 	cmd := &cobra.Command{
 		Use:     "list [PROJECT_NAME|ID] [POLICY_NAME]",
@@ -36,9 +34,6 @@ func ListExecutionCommand() *cobra.Command {
 		Example: `  harbor-cli project preheat execution list [PROJECT_NAME|ID] [POLICY_NAME]`,
 		Args:    cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var err error
-			var projectName, policyName string
-
 			if opts.Page < 1 {
 				return fmt.Errorf("page number must be greater than or equal to 1")
 			}
@@ -46,38 +41,9 @@ func ListExecutionCommand() *cobra.Command {
 				return fmt.Errorf("page size must be greater than 0 and less than or equal to 100")
 			}
 
-			if isID && len(args) == 0 {
-				return fmt.Errorf("project ID must be provided when using --id")
-			}
-
-			if len(args) >= 1 {
-				log.Debugf("Project name provided: %s", args[0])
-				projectName = args[0]
-			} else {
-				log.Debug("No project name provided, prompting user")
-				projectName, err = prompt.GetProjectNameFromUser()
-				if err != nil {
-					return fmt.Errorf("failed to get project name: %v", utils.ParseHarborErrorMsg(err))
-				}
-			}
-
-			if isID {
-				project, err := api.GetProject(projectName, true)
-				if err != nil {
-					return fmt.Errorf("failed to resolve project ID: %v", utils.ParseHarborErrorMsg(err))
-				}
-				projectName = project.Payload.Name
-			}
-
-			if len(args) >= 2 {
-				log.Debugf("Policy name provided: %s", args[1])
-				policyName = args[1]
-			} else {
-				log.Debug("No policy name provided, prompting user")
-				policyName, err = prompt.GetPreheatPolicyNameFromUser(projectName)
-				if err != nil {
-					return fmt.Errorf("failed to get policy name: %v", utils.ParseHarborErrorMsg(err))
-				}
+			projectName, policyName, err := resolvePolicy(cmd, args)
+			if err != nil {
+				return err
 			}
 
 			log.Debug("Fetching preheat policy executions...")
@@ -108,7 +74,7 @@ func ListExecutionCommand() *cobra.Command {
 	}
 
 	flags := cmd.Flags()
-	flags.BoolVar(&isID, "id", false, "Use project ID instead of name")
+	flags.Bool("id", false, "Use project ID instead of name")
 	flags.Int64VarP(&opts.Page, "page", "", 1, "Page number")
 	flags.Int64VarP(&opts.PageSize, "page-size", "", 10, "Size of per page")
 	flags.StringVarP(&opts.Q, "query", "q", "", "Query string to query resources")
