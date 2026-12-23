@@ -41,6 +41,11 @@ func pagedRegistryServer(t *testing.T, total int) *httptest.Server {
 		if v := r.URL.Query().Get("page_size"); v != "" {
 			pageSize, _ = strconv.Atoi(v)
 		}
+		// Harbor rejects a page size above its limit.
+		if int64(pageSize) > utils.MaxPageSize {
+			http.Error(w, `{"errors":[{"code":"UNPROCESSABLE_ENTITY","message":"page_size is too large"}]}`, http.StatusUnprocessableEntity)
+			return
+		}
 
 		registries := []*models.Registry{}
 		for i := (page - 1) * pageSize; i < total && i < page*pageSize; i++ {
