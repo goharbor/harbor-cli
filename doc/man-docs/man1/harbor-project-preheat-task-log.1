@@ -1,0 +1,49 @@
+.nh
+.TH "HARBOR" "1"  "Harbor Community" "Harbor User Manuals"
+
+.SH NAME
+harbor-project-preheat-task-log - Print the log of a preheat task
+
+
+.SH SYNOPSIS
+\fBharbor project preheat task log [PROJECT] [POLICY] [EXECUTION_ID] [TASK_ID] [flags]\fP
+
+
+.SH DESCRIPTION
+Print the log of a preheat task
+
+
+.SH OPTIONS
+\fB-h\fP, \fB--help\fP[=false]
+	help for log
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB-c\fP, \fB--config\fP=""
+	config file (default is $HOME/.config/harbor-cli/config.yaml)
+
+.PP
+\fB--id\fP[=false]
+	Use a project ID instead of a project name
+
+.PP
+\fB-l\fP, \fB--log-format\fP="text"
+	Output format for logging. One of: json|text
+
+.PP
+\fB-o\fP, \fB--output-format\fP=""
+	Output format. One of: json|yaml|csv
+
+.PP
+\fB-v\fP, \fB--verbose\fP[=false]
+	verbose output
+
+
+.SH EXAMPLE
+.EX
+  harbor project preheat task log library warm-cache 42 17
+.EE
+
+
+.SH SEE ALSO
+\fBharbor-project-preheat-task(1)\fP

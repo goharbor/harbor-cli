@@ -1,0 +1,104 @@
+// Copyright Project Harbor Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+package test
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+
+	"github.com/goharbor/go-client/pkg/harbor"
+	"github.com/goharbor/harbor-cli/cmd/harbor/root/project"
+	"github.com/goharbor/harbor-cli/pkg/utils"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPreheatTasks(t *testing.T) {
+	const path = "/api/v2.0/projects/library/preheat/policies/warm-cache/executions/42/tasks"
+	const logText = "resolving image\ncache hit"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodGet, r.Method)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v2.0/projects/9":
+			assert.Equal(t, "false", r.Header.Get("X-Is-Resource-Name"))
+			fmt.Fprint(w, `{"project_id":9,"name":"library"}`)
+		case path:
+			if r.URL.Query().Get("page_size") == "100" {
+				fmt.Fprint(w, "[]")
+				return
+			}
+			assert.Equal(t, "2", r.URL.Query().Get("page"))
+			assert.Equal(t, "3", r.URL.Query().Get("page_size"))
+			assert.Equal(t, "status=Success", r.URL.Query().Get("q"))
+			assert.Equal(t, "-id", r.URL.Query().Get("sort"))
+			fmt.Fprint(w, `[{"id":17,"status":"Success","extra_attrs":{"artifact":"library/app:v1"}}]`)
+		case path + "/17/logs":
+			w.Header().Set("Content-Type", "text/plain")
+			_, err := io.WriteString(w, logText)
+			assert.NoError(t, err)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, `{"errors":[{"code":"NOT_FOUND","message":"task not found"}]}`)
+		}
+	}))
+	defer server.Close()
+
+	utils.ClientOnce.Do(func() {
+		utils.ClientInstance = utils.GetClientByConfig(&harbor.ClientSetConfig{URL: server.URL})
+	})
+	t.Cleanup(func() {
+		utils.ClientInstance = nil
+		utils.ClientOnce = sync.Once{}
+	})
+
+	run := func(args ...string) (string, error) {
+		cmd := project.Preheat()
+		cmd.SetArgs(append([]string{"task"}, args...))
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SilenceErrors = true
+		cmd.SilenceUsage = true
+		err := cmd.Execute()
+		return out.String(), err
+	}
+
+	out, err := run("list", "9", "warm-cache", "42", "--id", "--page", "2", "--page-size", "3", "-q", "status=Success", "--sort=-id")
+	require.NoError(t, err)
+	assert.Contains(t, out, "library/app:v1")
+	assert.Contains(t, out, "Success")
+
+	out, err = run("log", "library", "warm-cache", "42", "17")
+	require.NoError(t, err)
+	assert.Equal(t, logText, out)
+
+	_, err = run("log", "library", "warm-cache", "42")
+	require.ErrorContains(t, err, "no preheat tasks")
+	_, err = run("log", "library", "warm-cache", "42", "18")
+	require.ErrorContains(t, err, "task not found")
+	for _, args := range [][]string{
+		{"list", "--id"},
+		{"list", "library", "warm-cache", "x"},
+		{"list", "library", "warm-cache", "42", "--page-size", "0"},
+		{"log", "--", "library", "warm-cache", "42", "-1"},
+	} {
+		_, err := run(args...)
+		assert.Error(t, err, "args: %v", args)
+	}
+}

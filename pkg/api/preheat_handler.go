@@ -19,6 +19,35 @@ import (
 	"github.com/goharbor/harbor-cli/pkg/utils"
 )
 
+func ListPreheatTasks(projectName, policyName string, executionID int64, opts ListFlags) ([]*models.Task, error) {
+	ctx, client, err := utils.ContextWithClient()
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Preheat.ListTasks(ctx, &preheat.ListTasksParams{
+		ProjectName: projectName, PreheatPolicyName: policyName, ExecutionID: executionID,
+		Page: &opts.Page, PageSize: &opts.PageSize, Q: &opts.Q, Sort: &opts.Sort,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.Payload, nil
+}
+
+func GetPreheatTaskLog(projectName, policyName string, executionID, taskID int64) (string, error) {
+	ctx, client, err := utils.ContextWithClient()
+	if err != nil {
+		return "", err
+	}
+	resp, err := client.Preheat.GetPreheatLog(ctx, &preheat.GetPreheatLogParams{
+		ProjectName: projectName, PreheatPolicyName: policyName, ExecutionID: executionID, TaskID: taskID,
+	})
+	if err != nil {
+		return "", err
+	}
+	return resp.Payload, nil
+}
+
 func ListPreheatPolicies(projectName string, isID bool, opts ...ListFlags) (*preheat.ListPoliciesOK, error) {
 	ctx, client, err := utils.ContextWithClient()
 	if err != nil {

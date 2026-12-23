@@ -1,0 +1,65 @@
+.nh
+.TH "HARBOR" "1"  "Harbor Community" "Harbor User Manuals"
+
+.SH NAME
+harbor-project-preheat-task-list - List the artifact tasks of a preheat execution
+
+
+.SH SYNOPSIS
+\fBharbor project preheat task list [PROJECT] [POLICY] [EXECUTION_ID] [flags]\fP
+
+
+.SH DESCRIPTION
+List the artifact tasks of a preheat execution
+
+
+.SH OPTIONS
+\fB-h\fP, \fB--help\fP[=false]
+	help for list
+
+.PP
+\fB--page\fP=1
+	Page number
+
+.PP
+\fB--page-size\fP=10
+	Tasks per page (1-100)
+
+.PP
+\fB-q\fP, \fB--query\fP=""
+	Filter tasks with a Harbor query
+
+.PP
+\fB--sort\fP=""
+	Sort tasks by field
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB-c\fP, \fB--config\fP=""
+	config file (default is $HOME/.config/harbor-cli/config.yaml)
+
+.PP
+\fB--id\fP[=false]
+	Use a project ID instead of a project name
+
+.PP
+\fB-l\fP, \fB--log-format\fP="text"
+	Output format for logging. One of: json|text
+
+.PP
+\fB-o\fP, \fB--output-format\fP=""
+	Output format. One of: json|yaml|csv
+
+.PP
+\fB-v\fP, \fB--verbose\fP[=false]
+	verbose output
+
+
+.SH EXAMPLE
+.EX
+  harbor project preheat task list library warm-cache 42 --sort=-id
+.EE
+
+
+.SH SEE ALSO
+\fBharbor-project-preheat-task(1)\fP
