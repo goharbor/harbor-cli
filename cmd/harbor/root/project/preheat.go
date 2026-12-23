@@ -32,6 +32,7 @@ func Preheat() *cobra.Command {
 	cmd.AddCommand(
 		preheat.PolicyCommand(),
 		preheat.ExecutionCommand(),
+		preheat.TaskCommand(),
 	)
 
 	return cmd

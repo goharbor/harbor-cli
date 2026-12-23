@@ -15,10 +15,8 @@ package execution
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/goharbor/harbor-cli/pkg/api"
-	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/goharbor/harbor-cli/pkg/views/preheat/execution/view"
 	log "github.com/sirupsen/logrus"
@@ -27,8 +25,6 @@ import (
 )
 
 func ViewExecutionCommand() *cobra.Command {
-	var isID bool
-
 	cmd := &cobra.Command{
 		Use:     "view [PROJECT_NAME|ID] [POLICY_NAME] [EXECUTION_ID]",
 		Short:   "View preheat execution details",
@@ -36,62 +32,16 @@ func ViewExecutionCommand() *cobra.Command {
 		Example: `  harbor-cli project preheat execution view [PROJECT_NAME|ID] [POLICY_NAME] [EXECUTION_ID]`,
 		Args:    cobra.MaximumNArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var err error
-			var projectName, policyName string
-			var executionID int64
-
-			if isID && len(args) == 0 {
-				return fmt.Errorf("project ID must be provided when using --id")
-			}
-
-			if len(args) >= 1 {
-				log.Debugf("Project name provided: %s", args[0])
-				projectName = args[0]
-			} else {
-				log.Debug("No project name provided, prompting user")
-				projectName, err = prompt.GetProjectNameFromUser()
-				if err != nil {
-					return fmt.Errorf("failed to get project name: %v", utils.ParseHarborErrorMsg(err))
-				}
-			}
-			if isID {
-				project, err := api.GetProject(projectName, true)
-				if err != nil {
-					return fmt.Errorf("failed to resolve project ID: %v", utils.ParseHarborErrorMsg(err))
-				}
-				projectName = project.Payload.Name
-			}
-
-			if len(args) >= 2 {
-				log.Debugf("Policy name provided: %s", args[1])
-				policyName = args[1]
-			} else {
-				log.Debug("No policy name provided, prompting user")
-				policyName, err = prompt.GetPreheatPolicyNameFromUser(projectName)
-				if err != nil {
-					return fmt.Errorf("failed to get policy name: %v", utils.ParseHarborErrorMsg(err))
-				}
-			}
-
-			if len(args) >= 3 {
-				log.Debugf("Execution ID provided: %s", args[2])
-				executionID, err = strconv.ParseInt(args[2], 10, 64)
-				if err != nil {
-					return fmt.Errorf("invalid execution ID %q: %v", args[2], err)
-				}
-			} else {
-				log.Debug("No execution ID provided, prompting user")
-				executionID, err = prompt.GetPreheatPolicyExecIDFromUser(projectName, policyName)
-				if err != nil {
-					return fmt.Errorf("failed to get execution id: %v", utils.ParseHarborErrorMsg(err))
-				}
+			ref, err := Resolve(cmd, args)
+			if err != nil {
+				return err
 			}
 
 			log.Debug("Fetching preheat execution details...")
-			resp, err := api.GetPreheatExecution(projectName, policyName, executionID)
+			resp, err := api.GetPreheatExecution(ref.Project, ref.Policy, ref.ID)
 			if err != nil {
 				if utils.ParseHarborErrorCode(err) == "404" {
-					return fmt.Errorf("no execution found for execution ID %d in policy %s in project %s", executionID, policyName, projectName)
+					return fmt.Errorf("no execution found for execution ID %d in policy %s in project %s", ref.ID, ref.Policy, ref.Project)
 				}
 				return fmt.Errorf("failed to view preheat execution: %v", utils.ParseHarborErrorMsg(err))
 			}
@@ -110,7 +60,7 @@ func ViewExecutionCommand() *cobra.Command {
 	}
 
 	flags := cmd.Flags()
-	flags.BoolVar(&isID, "id", false, "Use project ID instead of name")
+	flags.Bool("id", false, "Use project ID instead of name")
 
 	return cmd
 }
