@@ -30,6 +30,12 @@ var columns = []table.Column{
 }
 
 func ViewScanSchedule(schedule *models.ScheduleObj) {
+	// Harbor answers an empty body when no scan all schedule is set.
+	if schedule == nil {
+		fmt.Println("No scan all schedule is configured.")
+		return
+	}
+
 	var rows []table.Row
 	rows = append(rows, table.Row{
 		schedule.Type,
