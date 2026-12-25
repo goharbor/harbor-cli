@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/goharbor/harbor-cli/pkg/views/replication/policies/create"
@@ -120,6 +121,13 @@ func LoadConfigFromYAMLorJSON(filename string, fileType string) (*create.CreateV
 func validateConfig(config *PolicyConfig) error {
 	if config.Name == "" {
 		return fmt.Errorf("name is required")
+	}
+
+	// Same rule as the interactive form.
+	if config.BandWidthLimit != "" {
+		if limit, err := strconv.ParseInt(config.BandWidthLimit, 10, 32); err != nil || limit < -1 {
+			return fmt.Errorf("bandwidth_limit must be a whole number of -1 or higher, got: %s", config.BandWidthLimit)
+		}
 	}
 
 	if config.ReplicationMode != "" {
