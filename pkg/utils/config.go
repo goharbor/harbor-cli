@@ -481,11 +481,11 @@ func SetCurrentCredential(credentialName string) error {
 	if err != nil {
 		return err
 	}
-	if config.CurrentCredentialName == credentialName {
-		return nil
-	}
 	if _, err := GetCredentials(credentialName); err != nil {
 		return err
+	}
+	if config.CurrentCredentialName == credentialName {
+		return nil
 	}
 	config.CurrentCredentialName = credentialName
 	return UpdateConfigFile(config)
