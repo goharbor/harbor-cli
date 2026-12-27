@@ -58,7 +58,7 @@ harbor-cli logs --output-format json`,
 				return fmt.Errorf("page size should be less than or equal to 100")
 			}
 			if refreshInterval != "" && !follow {
-				fmt.Println("The --refresh-interval flag is only applicable when using --follow. It will be ignored.")
+				fmt.Fprintln(cmd.ErrOrStderr(), "The --refresh-interval flag is only applicable when using --follow. It will be ignored.")
 			}
 
 			if follow {
