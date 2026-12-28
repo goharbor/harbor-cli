@@ -26,6 +26,11 @@ import (
 	"github.com/spf13/viper"
 )
 
+var (
+	listProjectFunc     = api.ListProject
+	listAllProjectsFunc = api.ListAllProjects
+)
+
 func ListProjectCommand() *cobra.Command {
 	var (
 		opts        api.ListFlags
@@ -56,14 +61,14 @@ func ListProjectCommand() *cobra.Command {
 			if private {
 				log.Debug("Using private project list function")
 				opts.Public = false
-				listFunc = api.ListProject
+				listFunc = listProjectFunc
 			} else if public {
 				log.Debug("Using public project list function")
 				opts.Public = true
-				listFunc = api.ListProject
+				listFunc = listProjectFunc
 			} else {
 				log.Debug("Using list all projects function")
-				listFunc = api.ListAllProjects
+				listFunc = listAllProjectsFunc
 			}
 
 			if len(fuzzy) != 0 || len(match) != 0 || len(ranges) != 0 { // Only Building Query if a param exists
@@ -83,22 +88,24 @@ func ListProjectCommand() *cobra.Command {
 				return fmt.Errorf("failed to get projects list: %v", utils.ParseHarborErrorMsg(err))
 			}
 
+			if allProjects == nil {
+				allProjects = []*models.Project{}
+			}
+
 			log.WithField("count", len(allProjects)).Debug("Number of projects fetched")
+			formatFlag := viper.GetString("output-format")
+			if formatFlag != "" {
+				log.WithField("output_format", formatFlag).Debug("Output format selected")
+				return utils.PrintFormat(allProjects, formatFlag)
+			}
+
 			if len(allProjects) == 0 {
 				fmt.Println("No projects found")
 				return nil
 			}
-			formatFlag := viper.GetString("output-format")
-			if formatFlag != "" {
-				log.WithField("output_format", formatFlag).Debug("Output format selected")
-				err = utils.PrintFormat(allProjects, formatFlag)
-				if err != nil {
-					return err
-				}
-			} else {
-				log.Debug("Listing projects using default view")
-				list.ListProjects(allProjects)
-			}
+
+			log.Debug("Listing projects using default view")
+			list.ListProjects(allProjects)
 			return nil
 		},
 	}
