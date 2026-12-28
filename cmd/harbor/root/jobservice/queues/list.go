@@ -16,6 +16,7 @@ package queues
 import (
 	"fmt"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	jobserviceutils "github.com/goharbor/harbor-cli/pkg/utils/jobservice"
@@ -23,6 +24,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
+
+var listJobQueues = api.ListJobQueues
 
 // ListCommand lists all job queues
 func ListCommand() *cobra.Command {
@@ -32,22 +35,27 @@ func ListCommand() *cobra.Command {
 		Long:    "Display all job queues with their pending job counts and latency.",
 		Example: "harbor jobservice queues list",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			response, err := api.ListJobQueues()
+			response, err := listJobQueues()
 			if err != nil {
 				return jobserviceutils.FormatScheduleError("failed to retrieve job queues", err, "read")
 			}
 
-			if response == nil || response.Payload == nil || len(response.Payload) == 0 {
-				fmt.Println("No job queues found.")
-				return nil
+			queues := []*models.JobQueue{}
+			if response != nil && response.Payload != nil {
+				queues = response.Payload
 			}
 
 			formatFlag := viper.GetString("output-format")
 			if formatFlag != "" {
-				return utils.PrintFormat(response.Payload, formatFlag)
+				return utils.PrintFormat(queues, formatFlag)
 			}
 
-			queuesview.ListQueues(response.Payload)
+			if len(queues) == 0 {
+				fmt.Println("No job queues found.")
+				return nil
+			}
+
+			queuesview.ListQueues(queues)
 			return nil
 		},
 	}
