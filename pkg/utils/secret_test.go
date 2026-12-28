@@ -14,6 +14,7 @@
 package utils
 
 import (
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -58,7 +59,20 @@ func TestReadSecret_Pipe(t *testing.T) {
 	os.Stdin = r
 	t.Cleanup(func() { os.Stdin = orig; r.Close() })
 
+	// Capture stdout: scripts must not get a prompt mixed into their output.
+	outR, outW, err := os.Pipe()
+	require.NoError(t, err)
+	origOut := os.Stdout
+	os.Stdout = outW
+	t.Cleanup(func() { os.Stdout = origOut })
+
 	got, err := ReadSecret("Password: ")
+	require.NoError(t, outW.Close())
+	os.Stdout = origOut
+	out, readErr := io.ReadAll(outR)
+	require.NoError(t, readErr)
+
 	require.NoError(t, err)
 	assert.Equal(t, "Harbor12345", got)
+	assert.Empty(t, string(out), "no prompt expected on piped input")
 }
