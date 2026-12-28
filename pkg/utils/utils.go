@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -64,14 +65,59 @@ func PrintPayloadInYAMLFormat(payload any) {
 	fmt.Println(string(yamlStr))
 }
 
-func PrintPayloadInCSVFormat(payload any) {
+// PrintPayloadInCSVFormat writes payload to stdout as CSV.
+//
+// gocsv only marshals slices or arrays of structs, while many commands pass a
+// single object, a pointer, or a generated API response that wraps its rows in
+// a Payload field. Those values are normalized first. Values that cannot be
+// represented as CSV return an error instead of panicking.
+func PrintPayloadInCSVFormat(payload any) error {
 	if payload == nil {
-		return
+		return nil
 	}
 
-	err := gocsv.Marshal(payload, os.Stdout)
+	rows, err := csvRows(payload)
 	if err != nil {
-		panic(err)
+		return err
+	}
+	if !rows.IsValid() {
+		return nil
+	}
+
+	if err := gocsv.Marshal(rows.Interface(), os.Stdout); err != nil {
+		return fmt.Errorf("cannot output as CSV: %w", err)
+	}
+	return nil
+}
+
+// csvRows returns a slice or array that gocsv can marshal for payload.
+// An invalid value means there is nothing to print.
+func csvRows(payload any) (reflect.Value, error) {
+	v := reflect.ValueOf(payload)
+	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
+		if v.IsNil() {
+			return reflect.Value{}, nil
+		}
+		v = v.Elem()
+	}
+
+	switch v.Kind() {
+	case reflect.Slice, reflect.Array:
+		return v, nil
+	case reflect.Struct:
+		// Generated API responses keep the result in Payload.
+		if f := v.FieldByName("Payload"); f.IsValid() && f.CanInterface() {
+			return csvRows(f.Interface())
+		}
+		// `harbor context list -o csv` passes the whole config; the rows are its credentials.
+		if v.Type() == reflect.TypeOf(HarborConfig{}) {
+			return csvRows(v.FieldByName("Credentials").Interface())
+		}
+		one := reflect.MakeSlice(reflect.SliceOf(v.Type()), 1, 1)
+		one.Index(0).Set(v)
+		return one, nil
+	default:
+		return reflect.Value{}, fmt.Errorf("cannot output %s as CSV: only objects, slices or arrays of objects are supported", v.Type())
 	}
 }
 

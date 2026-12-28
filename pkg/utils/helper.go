@@ -258,8 +258,7 @@ func PrintFormat[T any](resp T, format string) error {
 		return nil
 	}
 	if format == "csv" {
-		PrintPayloadInCSVFormat(resp)
-		return nil
+		return PrintPayloadInCSVFormat(resp)
 	}
 	return fmt.Errorf("unable to output in the specified '%s' format", format)
 }
