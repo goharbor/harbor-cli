@@ -32,6 +32,9 @@ func TestReadSecretLine(t *testing.T) {
 		{"keeps inner and edge spaces", " pass word \n", " pass word "},
 		{"only first line", "first\nsecond\n", "first"},
 		{"empty", "", ""},
+		{"trailing cr without newline is kept", "Harbor12345\r", "Harbor12345\r"},
+		{"only one crlf removed", "Harbor12345\r\r\n", "Harbor12345\r"},
+		{"only one newline removed", "Harbor12345\n\n", "Harbor12345"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

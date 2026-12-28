@@ -47,5 +47,9 @@ func readSecretLine(r io.Reader) (string, error) {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return "", err
 	}
-	return strings.TrimRight(line, "\r\n"), nil
+	// Strip one line ending (LF or CRLF) only; any other trailing bytes are part of the secret.
+	if strings.HasSuffix(line, "\n") {
+		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	}
+	return line, nil
 }
