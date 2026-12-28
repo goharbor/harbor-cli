@@ -136,23 +136,7 @@ func followLogs(opts api.ListFlags, interval time.Duration) {
 		}
 
 		var newLogs []*models.AuditLogExt
-		if lastLogTime != nil {
-			for _, logEntry := range logs.Payload {
-				logTime := time.Time(logEntry.OpTime)
-				if !logTime.IsZero() && logTime.After(*lastLogTime) {
-					newLogs = append(newLogs, logEntry)
-				}
-			}
-		} else {
-			newLogs = logs.Payload
-		}
-
-		if len(logs.Payload) > 0 {
-			logTime := time.Time(logs.Payload[0].OpTime)
-			if !logTime.IsZero() {
-				lastLogTime = &logTime
-			}
-		}
+		newLogs, lastLogTime = selectNewFollowLogs(logs.Payload, lastLogTime)
 
 		printLogsAsStream(newLogs)
 		time.Sleep(interval)
