@@ -16,7 +16,6 @@ package user
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/prompt"
@@ -24,7 +23,6 @@ import (
 	"github.com/goharbor/harbor-cli/pkg/views/password/reset"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 )
 
 func UserPasswordChangeCmd() *cobra.Command {
@@ -62,20 +60,11 @@ func UserPasswordChangeCmd() *cobra.Command {
 			var opts reset.PasswordChangeView
 
 			if passwordStdin {
-				fmt.Println("New Password: ")
-				passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
+				password, err := readNewPasswordStdin()
 				if err != nil {
-					return fmt.Errorf("failed to read password from stdin: %v", err)
+					return err
 				}
-				fmt.Println("Confirm Password: ")
-				confirmBytes, err := term.ReadPassword(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
-				if err != nil {
-					return fmt.Errorf("failed to read confirmation password from stdin: %v", err)
-				}
-				if string(passwordBytes) != string(confirmBytes) {
-					return fmt.Errorf("passwords do not match")
-				}
-				opts.NewPassword = string(passwordBytes)
+				opts.NewPassword = password
 				if err := utils.ValidatePassword(opts.NewPassword); err != nil {
 					return err
 				}
@@ -101,4 +90,28 @@ func UserPasswordChangeCmd() *cobra.Command {
 	flags.Int64Var(&userID, "user-id", 0, "User ID for non-interactive mode")
 
 	return cmd
+}
+
+// readNewPasswordStdin reads the new password for --password-stdin. On a terminal it
+// prompts twice and checks the confirmation; piped input is read once, because the
+// first read consumes the pipe and there is nothing left to confirm against.
+func readNewPasswordStdin() (string, error) {
+	password, err := utils.ReadSecret("New Password: ")
+	if err != nil {
+		return "", fmt.Errorf("failed to read password from stdin: %v", err)
+	}
+	if password == "" {
+		return "", fmt.Errorf("no password read from stdin")
+	}
+	if !utils.StdinIsTerminal() {
+		return password, nil
+	}
+	confirm, err := utils.ReadSecret("Confirm Password: ")
+	if err != nil {
+		return "", fmt.Errorf("failed to read confirmation password from stdin: %v", err)
+	}
+	if password != confirm {
+		return "", fmt.Errorf("passwords do not match")
+	}
+	return password, nil
 }

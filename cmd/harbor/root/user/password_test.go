@@ -14,6 +14,7 @@
 package user
 
 import (
+	"os"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -48,5 +49,46 @@ func TestUserPasswordChangeCmd_IsCobraCommand(t *testing.T) {
 
 	if _, ok := interface{}(cmd).(*cobra.Command); !ok {
 		t.Fatal("expected cobra command")
+	}
+}
+
+func TestReadNewPasswordStdin_Pipe(t *testing.T) {
+	cases := map[string]struct {
+		input   string
+		want    string
+		wantErr bool
+	}{
+		"single line":     {input: "Harbor12345\n", want: "Harbor12345"},
+		"no confirmation": {input: "Harbor12345\nOther123\n", want: "Harbor12345"},
+		"empty":           {input: "", wantErr: true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.WriteString(tc.input); err != nil {
+				t.Fatal(err)
+			}
+			w.Close()
+			orig := os.Stdin
+			os.Stdin = r
+			defer func() { os.Stdin = orig; r.Close() }()
+
+			got, err := readNewPasswordStdin()
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got %q", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

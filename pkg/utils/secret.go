@@ -24,12 +24,17 @@ import (
 	"golang.org/x/term"
 )
 
+// StdinIsTerminal reports whether stdin is an interactive terminal.
+func StdinIsTerminal() bool {
+	return term.IsTerminal(int(os.Stdin.Fd())) // #nosec G115 - fd fits in int on all supported platforms
+}
+
 // ReadSecret reads a secret from stdin. On a terminal it prints prompt and reads
 // without echo; otherwise (piped or redirected input) it reads the first line
 // without prompting. Only the line ending is removed, so other whitespace is kept.
 func ReadSecret(prompt string) (string, error) {
-	fd := int(os.Stdin.Fd()) // #nosec G115 - fd fits in int on all supported platforms
-	if term.IsTerminal(fd) {
+	if StdinIsTerminal() {
+		fd := int(os.Stdin.Fd()) // #nosec G115 - fd fits in int on all supported platforms
 		fmt.Print(prompt)
 		b, err := term.ReadPassword(fd)
 		fmt.Println() // move to the next line after input
