@@ -17,7 +17,7 @@ package list
 import (
 	"errors"
 	"fmt"
-	"os"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -26,6 +26,9 @@ import (
 )
 
 func ContextList(contexts []api.ContextListView, activeContext string) (string, error) {
+	if len(contexts) == 0 {
+		return "", errors.New("no contexts found")
+	}
 	itemsList := make([]list.Item, len(contexts))
 
 	for i, ctx := range contexts {
@@ -40,14 +43,14 @@ func ContextList(contexts []api.ContextListView, activeContext string) (string, 
 	p, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
 
 	if err != nil {
-		fmt.Println("Error running program:", err)
-		os.Exit(1)
+		return "", fmt.Errorf("failed to run the program: %w", err)
 	}
+	choice, err := selection.Selected(p)
+	if err != nil {
+		return "", err
+	}
+	choice = strings.TrimPrefix(choice, "* ")
+	choice = strings.TrimPrefix(choice, "  ")
 
-	if p, ok := p.(selection.Model); ok {
-		// Removing the initial spaces
-		return p.Choice[2:], nil
-	} else {
-		return "", errors.New("invalid program")
-	}
+	return choice, nil
 }
