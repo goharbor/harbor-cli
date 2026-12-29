@@ -49,8 +49,11 @@ func ContextList(contexts []api.ContextListView, activeContext string) (string, 
 	if err != nil {
 		return "", err
 	}
-	choice = strings.TrimPrefix(choice, "* ")
-	choice = strings.TrimPrefix(choice, "  ")
+	if strings.HasPrefix(choice, "* ") {
+		choice = strings.TrimPrefix(choice, "* ")
+	} else {
+		choice = strings.TrimPrefix(choice, "  ")
+	}
 
 	return choice, nil
 }
