@@ -19,6 +19,7 @@ import (
 	"github.com/goharbor/harbor-cli/cmd/harbor/root"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	helpers "github.com/goharbor/harbor-cli/test/helper"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,9 +62,16 @@ func runHarbor(t *testing.T, args ...string) error {
 
 func loadConfig(t *testing.T) *utils.HarborConfig {
 	t.Helper()
-	config, err := utils.GetCurrentHarborConfig()
+	data, err := utils.GetCurrentHarborData()
 	require.NoError(t, err)
-	return config
+	// Read the saved file independently of the in-memory configuration.
+	disk := viper.New()
+	disk.SetConfigFile(data.ConfigPath)
+	disk.SetConfigType("yaml")
+	require.NoError(t, disk.ReadInConfig())
+	var config utils.HarborConfig
+	require.NoError(t, disk.Unmarshal(&config))
+	return &config
 }
 
 func credentialNames(config *utils.HarborConfig) []string {
