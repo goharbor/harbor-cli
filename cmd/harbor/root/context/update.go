@@ -125,6 +125,17 @@ func setValueInConfig(
 			return fmt.Errorf("no matching credential found for '%s'", credName)
 		}
 
+		// Renaming a context must keep current-credential-name in sync and must
+		// not produce an empty or duplicate name, otherwise later commands can no
+		// longer find the current credential.
+		if len(path) == 2 && strings.EqualFold(path[1], "name") {
+			if err := renameCredential(config, matchingCred, newValue); err != nil {
+				return err
+			}
+			*actualSegments = append(*actualSegments, "Name")
+			return nil
+		}
+
 		// Remove "credentials" from the path, and set the value in that credential
 		return setNestedValue(matchingCred, path[1:], newValue, actualSegments)
 	}
@@ -263,4 +274,24 @@ func encryptPassword(plaintext string) (string, error) {
 		return "", fmt.Errorf("failed to encrypt password: %w", err)
 	}
 	return encrypted, nil
+}
+
+// renameCredential changes cred's name to newName. If cred is the current
+// context, current-credential-name is updated to the new name as well.
+func renameCredential(config *utils.HarborConfig, cred *utils.Credential, newName string) error {
+	if strings.TrimSpace(newName) == "" {
+		return fmt.Errorf("context name cannot be empty")
+	}
+	for i := range config.Credentials {
+		other := &config.Credentials[i]
+		if other != cred && strings.EqualFold(other.Name, newName) {
+			return fmt.Errorf("context '%s' already exists", newName)
+		}
+	}
+
+	if strings.EqualFold(config.CurrentCredentialName, cred.Name) {
+		config.CurrentCredentialName = newName
+	}
+	cred.Name = newName
+	return nil
 }

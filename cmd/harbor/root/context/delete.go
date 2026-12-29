@@ -173,6 +173,12 @@ func deleteValueInConfig(
 			return fmt.Errorf("no matching credential found for '%s'", credName)
 		}
 
+		// Clearing the name leaves the context unreachable by name and breaks
+		// the current context when it is the one being cleared.
+		if len(path) == 2 && strings.EqualFold(path[1], "name") {
+			return fmt.Errorf("cannot clear a context name; use 'harbor context update credentials.name <new-name>' to rename it")
+		}
+
 		// Remove "credentials" from path, delete the value in that credential
 		return deleteNestedValue(targetCred, path[1:], actualSegments)
 	}
