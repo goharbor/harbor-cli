@@ -14,45 +14,95 @@
 package root
 
 import (
+	"fmt"
 	"sort"
 	"time"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 )
 
-// selectNewFollowLogs returns the audit logs that follow lastLogTime, oldest first,
-// and the newest op_time on the page. Harbor returns audit logs newest first by
-// default, and --sort op_time returns them oldest first, so the newest time is
-// taken from the whole page rather than from the first entry.
-func selectNewFollowLogs(payload []*models.AuditLogExt, lastLogTime *time.Time) ([]*models.AuditLogExt, *time.Time) {
-	var newest *time.Time
-	newLogs := make([]*models.AuditLogExt, 0, len(payload))
-	for _, logEntry := range payload {
-		if logEntry == nil {
+// followLogCursor remembers the newest time seen and the entries already
+// printed at that time, so later entries with the same timestamp are kept.
+type followLogCursor struct {
+	last *time.Time
+	seen map[string]bool
+}
+
+func followLogKey(entry *models.AuditLogExt) string {
+	if entry.ID != 0 {
+		return fmt.Sprintf("id:%d", entry.ID)
+	}
+	return fmt.Sprintf("fields:%q", []string{entry.Username, entry.Operation, entry.ResourceType, entry.Resource, fmt.Sprint(entry.OperationResult)})
+}
+
+// selectNew returns audit logs not printed before, oldest first, regardless of
+// the order requested with --sort. The cursor never moves backwards.
+func (c *followLogCursor) selectNew(payload []*models.AuditLogExt) []*models.AuditLogExt {
+	first := c.last == nil
+	previous := c.last
+	newest := c.last
+	if c.seen == nil {
+		c.seen = make(map[string]bool)
+	}
+
+	for _, entry := range payload {
+		if entry == nil {
 			continue
 		}
-		logTime := time.Time(logEntry.OpTime)
-		if logTime.IsZero() {
-			if lastLogTime == nil {
-				newLogs = append(newLogs, logEntry)
+		t := time.Time(entry.OpTime)
+		if !t.IsZero() && (newest == nil || t.After(*newest)) {
+			copied := t
+			newest = &copied
+		}
+	}
+
+	advanced := newest != nil && (previous == nil || newest.After(*previous))
+	nextSeen := c.seen
+	if advanced {
+		nextSeen = make(map[string]bool)
+	}
+	pageSeen := make(map[string]bool)
+	newLogs := make([]*models.AuditLogExt, 0, len(payload))
+	for _, entry := range payload {
+		if entry == nil {
+			continue
+		}
+		t := time.Time(entry.OpTime)
+		if t.IsZero() {
+			if first {
+				newLogs = append(newLogs, entry)
 			}
 			continue
 		}
-		if newest == nil || logTime.After(*newest) {
-			copied := logTime
-			newest = &copied
+		key := followLogKey(entry)
+		if previous != nil {
+			if t.Before(*previous) {
+				continue
+			}
+			if t.Equal(*previous) && c.seen[key] {
+				continue
+			}
 		}
-		if lastLogTime == nil || logTime.After(*lastLogTime) {
-			newLogs = append(newLogs, logEntry)
+		if entry.ID != 0 {
+			if pageSeen[key] {
+				continue
+			}
+			pageSeen[key] = true
+		}
+		newLogs = append(newLogs, entry)
+		if t.Equal(*newest) {
+			nextSeen[key] = true
 		}
 	}
+	c.last = newest
+	c.seen = nextSeen
 
 	sort.SliceStable(newLogs, func(i, j int) bool {
-		return time.Time(newLogs[i].OpTime).Before(time.Time(newLogs[j].OpTime))
+		a, b := time.Time(newLogs[i].OpTime), time.Time(newLogs[j].OpTime)
+		if a.Equal(b) {
+			return newLogs[i].ID < newLogs[j].ID
+		}
+		return a.Before(b)
 	})
-
-	if newest == nil {
-		return newLogs, lastLogTime
-	}
-	return newLogs, newest
+	return newLogs
 }

@@ -115,7 +115,7 @@ harbor-cli logs --output-format json`,
 }
 
 func followLogs(opts api.ListFlags, interval time.Duration) {
-	var lastLogTime *time.Time
+	var cursor followLogCursor
 
 	logsLogger.SetFormatter(&log.TextFormatter{
 		FullTimestamp:   true,
@@ -135,8 +135,7 @@ func followLogs(opts api.ListFlags, interval time.Duration) {
 			continue
 		}
 
-		var newLogs []*models.AuditLogExt
-		newLogs, lastLogTime = selectNewFollowLogs(logs.Payload, lastLogTime)
+		newLogs := cursor.selectNew(logs.Payload)
 
 		printLogsAsStream(newLogs)
 		time.Sleep(interval)
