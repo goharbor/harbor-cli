@@ -105,8 +105,9 @@ func csvRows(payload any) (reflect.Value, error) {
 	case reflect.Slice, reflect.Array:
 		return v, nil
 	case reflect.Struct:
-		// Generated API responses keep the result in Payload.
-		if f := v.FieldByName("Payload"); f.IsValid() && f.CanInterface() {
+		// Generated API responses keep the result in Payload. Other objects
+		// may also have a Payload field and are printed as a single row.
+		if f := v.FieldByName("Payload"); f.IsValid() && f.CanInterface() && strings.HasPrefix(v.Type().PkgPath(), "github.com/goharbor/go-client/pkg/sdk/v2.0/client/") {
 			return csvRows(f.Interface())
 		}
 		// `harbor context list -o csv` passes the whole config; the rows are its credentials.

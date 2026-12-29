@@ -20,6 +20,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/repository"
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,12 +30,6 @@ import (
 type csvRow struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
-}
-
-// csvListResponse mimics a generated Harbor API list response, which wraps
-// the rows in an exported Payload field.
-type csvListResponse struct {
-	Payload []*csvRow
 }
 
 // captureStdout runs fn with os.Stdout redirected and returns what it wrote.
@@ -73,15 +69,28 @@ func TestPrintFormatCSVDoesNotPanic(t *testing.T) {
 	})
 
 	t.Run("api list response prints its payload", func(t *testing.T) {
-		out, err := captureStdout(t, func() error { return utils.PrintFormat(csvListResponse{Payload: rows}, "csv") })
+		resp := repository.ListRepositoriesOK{Payload: []*models.Repository{{Name: "alpha"}, {Name: "beta"}}}
+		want, err := captureStdout(t, func() error { return utils.PrintFormat(resp.Payload, "csv") })
 		require.NoError(t, err)
-		assert.Equal(t, "Name,Count\nalpha,1\nbeta,2\n", out)
+		require.Contains(t, want, "alpha")
+		out, err := captureStdout(t, func() error { return utils.PrintFormat(resp, "csv") })
+		require.NoError(t, err)
+		assert.Equal(t, want, out)
+		out, err = captureStdout(t, func() error { return utils.PrintFormat(&resp, "csv") })
+		require.NoError(t, err)
+		assert.Equal(t, want, out)
 	})
 
-	t.Run("pointer to api list response prints its payload", func(t *testing.T) {
-		out, err := captureStdout(t, func() error { return utils.PrintFormat(&csvListResponse{Payload: rows}, "csv") })
+	t.Run("single object with a payload field prints one row", func(t *testing.T) {
+		type event struct {
+			Name    string
+			Payload string
+		}
+		out, err := captureStdout(t, func() error {
+			return utils.PrintFormat(event{Name: "alpha", Payload: "data"}, "csv")
+		})
 		require.NoError(t, err)
-		assert.Equal(t, "Name,Count\nalpha,1\nbeta,2\n", out)
+		assert.Equal(t, "Name,Payload\nalpha,data\n", out)
 	})
 
 	t.Run("single object prints one row", func(t *testing.T) {
