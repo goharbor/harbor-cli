@@ -60,8 +60,6 @@ func CreateRegistryView(createView *api.CreateRegView) {
 		)
 	}
 
-	// The prompt asks whether to verify the certificate, which is the
-	// opposite of Insecure.
 	verifyCert := !createView.Insecure
 
 	theme := huh.ThemeCharm()

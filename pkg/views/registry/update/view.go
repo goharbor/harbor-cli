@@ -29,8 +29,6 @@ var runForm = func(form *huh.Form) error {
 }
 
 func UpdateRegistryView(updateView *models.Registry) {
-	// The prompt asks whether to verify the certificate, which is the
-	// opposite of Insecure.
 	verifyCert := !updateView.Insecure
 
 	theme := huh.ThemeCharm()
