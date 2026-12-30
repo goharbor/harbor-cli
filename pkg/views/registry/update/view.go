@@ -23,9 +23,16 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// runForm runs the registry form. Tests replace it to answer the prompts.
+var runForm = func(form *huh.Form) error {
+	return form.Run()
+}
+
 func UpdateRegistryView(updateView *models.Registry) {
+	verifyCert := !updateView.Insecure
+
 	theme := huh.ThemeCharm()
-	err := huh.NewForm(
+	err := runForm(huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
 				Title("Provider").
@@ -72,13 +79,14 @@ func UpdateRegistryView(updateView *models.Registry) {
 				Value(&updateView.Credential.AccessSecret),
 			huh.NewConfirm().
 				Title("Verify Cert").
-				Value(&updateView.Insecure).
+				Value(&verifyCert).
 				Affirmative("yes").
 				Negative("no"),
 		),
-	).WithTheme(theme).Run()
+	).WithTheme(theme))
 
 	if err != nil {
 		log.Fatal(err)
 	}
+	updateView.Insecure = !verifyCert
 }
