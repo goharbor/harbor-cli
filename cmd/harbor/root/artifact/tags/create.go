@@ -60,7 +60,9 @@ func CreateTagsCmd() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("failed to get artifact reference: %v", utils.ParseHarborErrorMsg(err))
 				}
-				create.CreateTagView(&tagName)
+				if err := create.CreateTagView(&tagName); err != nil {
+					return err
+				}
 			}
 			err = api.CreateTag(projectName, repoName, reference, tagName)
 			if err != nil {

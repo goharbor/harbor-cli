@@ -18,12 +18,13 @@ import (
 	"strconv"
 	"strings"
 
+	"log/slog"
+
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/views/replication/policies/create"
 	"github.com/spf13/cobra"
-	"log/slog"
 )
 
 // updateOpts holds all non-interactive flag values for the update command.
@@ -206,7 +207,9 @@ explicitly provided flags (partial update).`,
 				}
 			} else {
 				// Preserve the existing interactive TUI workflow.
-				create.CreateRPolicyView(createView, true)
+				if err := create.CreateRPolicyView(createView, true); err != nil {
+					return err
+				}
 			}
 
 			var updatedPolicy *models.ReplicationPolicy

@@ -16,11 +16,12 @@ package api
 import (
 	"fmt"
 
+	"log/slog"
+
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/artifact"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/scan"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/utils"
-	"log/slog"
 )
 
 // DeleteArtifact handles the deletion of an artifact.

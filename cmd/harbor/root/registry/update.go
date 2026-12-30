@@ -103,7 +103,9 @@ func UpdateRegistryCommand() *cobra.Command {
 				updateView.Credential.Type = opts.Credential.Type
 			}
 
-			update.UpdateRegistryView(updateView)
+			if err := update.UpdateRegistryView(updateView); err != nil {
+				return err
+			}
 			secretChanged := flags.Changed("credential-access-secret") ||
 				updateView.Credential.AccessSecret != existingRegistry.Credential.AccessSecret
 			err = api.UpdateRegistry(updateView, registryId, secretChanged)

@@ -17,11 +17,12 @@ import (
 	"errors"
 	"fmt"
 
+	"log/slog"
+
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/views"
 	"github.com/spf13/cobra"
-	"log/slog"
 )
 
 var (
