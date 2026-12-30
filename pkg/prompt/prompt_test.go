@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/harbor"
+	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -66,6 +67,10 @@ func TestPromptsReturnAPIErrors(t *testing.T) {
 		},
 		"GetScannerIdFromUser": func() error {
 			_, err := GetScannerIdFromUser()
+			return err
+		},
+		"GetLabelIdFromUser": func() error {
+			_, err := GetLabelIdFromUser(api.ListFlags{})
 			return err
 		},
 		"GetMemberIDFromUser": func() error {
@@ -136,6 +141,10 @@ func TestPromptsRejectEmptyLists(t *testing.T) {
 			_, err := GetScannerIdFromUser()
 			return err
 		}, "no scanners found"},
+		"GetLabelIdFromUser": {func() error {
+			_, err := GetLabelIdFromUser(api.ListFlags{})
+			return err
+		}, "no labels found"},
 	}
 
 	for name, tt := range tests {

@@ -16,10 +16,10 @@ package labels
 import (
 	"fmt"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	"github.com/goharbor/harbor-cli/pkg/views/label/list"
-	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -80,19 +80,25 @@ func ListLabelCommand() *cobra.Command {
 
 			label, err := api.ListLabel(opts)
 			if err != nil {
-				log.Fatalf("failed to get label list: %v", err)
+				return fmt.Errorf("failed to get label list: %w", err)
 			}
 
 			formatFlag := viper.GetString("output-format")
+			if formatFlag == "csv" {
+				return utils.PrintFormat(label.Payload, formatFlag)
+			}
 			if formatFlag != "" {
-				err = utils.PrintFormat(label, formatFlag)
-				if err != nil {
-					log.Error(err)
+				if label.Payload == nil {
+					label.Payload = []*models.Label{}
 				}
-			} else {
-				list.ListLabels(label.Payload)
+				return utils.PrintFormat(label, formatFlag)
+			}
+			if len(label.Payload) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "No labels found")
+				return nil
 			}
 
+			list.ListLabels(label.Payload)
 			return nil
 		},
 	}
