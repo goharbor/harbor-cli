@@ -75,10 +75,6 @@ func ListLabel(opts ...ListFlags) (*label.ListLabelsOK, error) {
 		return nil, err
 	}
 
-	if len(response.Payload) == 0 {
-		return nil, fmt.Errorf("no labels found")
-	}
-
 	return response, nil
 }
 
