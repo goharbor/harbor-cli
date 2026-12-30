@@ -1,3 +1,6 @@
+// Copyright The Harbor Authors
+// SPDX-License-Identifier: Apache-2.0
+
 package user
 
 import (
@@ -11,8 +14,7 @@ import (
 )
 
 func TestUserListEmptyOutputFormat(t *testing.T) {
-	server := fakeUserServer(t, []byte(`[]`))
-	useFakeUserServer(t, server.URL)
+	useFakeUserServer(t, map[string]int64{})
 
 	for _, format := range []string{"json", "yaml", ""} {
 		t.Run("format="+format, func(t *testing.T) {
@@ -20,7 +22,8 @@ func TestUserListEmptyOutputFormat(t *testing.T) {
 			t.Cleanup(func() { viper.Set("output-format", "") })
 
 			output := captureStdout(t, func() {
-				if err := UserListCmd().RunE(UserListCmd(), nil); err != nil {
+				cmd := UserListCmd()
+				if err := cmd.RunE(cmd, nil); err != nil {
 					t.Fatalf("list users: %v", err)
 				}
 			})
