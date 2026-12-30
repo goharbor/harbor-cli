@@ -57,7 +57,7 @@ func reloadConfig(t *testing.T) string {
 	utils.ClientOnce = sync.Once{}
 	utils.ClientInstance = nil
 	utils.ClientErr = nil
-	utils.InitConfig(data.ConfigPath, true)
+	require.NoError(t, utils.InitConfig(data.ConfigPath, true))
 
 	return data.ConfigPath
 }

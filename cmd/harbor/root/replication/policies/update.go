@@ -18,11 +18,12 @@ import (
 	"strconv"
 	"strings"
 
+	"log/slog"
+
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/api"
 	"github.com/goharbor/harbor-cli/pkg/prompt"
 	"github.com/goharbor/harbor-cli/pkg/views/replication/policies/create"
-	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -197,7 +198,7 @@ explicitly provided flags (partial update).`,
 
 			existingLabelFilter, existingLabelPattern := createView.LabelFilter, createView.LabelPattern
 
-			log.Debugf("Updating replication policy: %s (ID: %d)", existingPolicy.Payload.Name, policyID)
+			slog.Debug(fmt.Sprintf("Updating replication policy: %s (ID: %d)", existingPolicy.Payload.Name, policyID))
 
 			// Branch: non-interactive if any update flag was explicitly provided.
 			if isNonInteractiveMode {
@@ -206,7 +207,9 @@ explicitly provided flags (partial update).`,
 				}
 			} else {
 				// Preserve the existing interactive TUI workflow.
-				create.CreateRPolicyView(createView, true)
+				if err := create.CreateRPolicyView(createView, true); err != nil {
+					return err
+				}
 			}
 
 			var updatedPolicy *models.ReplicationPolicy

@@ -21,7 +21,6 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/views/quota/list"
-	log "github.com/sirupsen/logrus"
 )
 
 type CreateView struct {
@@ -42,7 +41,7 @@ const (
 
 var storageUnits = []string{"MiB", "GiB", "TiB"}
 
-func UpdateQuotaView(quta *models.Quota) string {
+func UpdateQuotaView(quta *models.Quota) (string, error) {
 	var createView CreateView
 
 	hard := quta.Hard["storage"]
@@ -93,10 +92,10 @@ func UpdateQuotaView(quta *models.Quota) string {
 		),
 	).WithTheme(theme).Run()
 	if err != nil {
-		log.Fatal(err)
+		return "", err
 	}
 
-	return fmt.Sprintf("%v%v", createView.Value, createView.StorageUnit)
+	return fmt.Sprintf("%v%v", createView.Value, createView.StorageUnit), nil
 }
 
 // currentStorage renders the hard limit the way the quota list command does,
