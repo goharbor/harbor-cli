@@ -62,17 +62,6 @@ var Roles = []Role{
 	{ID: 5, Name: "Limited Guest", Aliases: []string{"limitedguest", "limited_guest"}},
 }
 
-// RoleOptions maps role names to role ids for backward compatibility.
-var RoleOptions = map[string]int{
-	"Admin":         1,
-	"Project Admin": 1,
-	"Developer":     2,
-	"Guest":         3,
-	"Maintainer":    4,
-	"LimitedGuest":  5,
-	"Limited Guest": 5,
-}
-
 // RoleSelectOptions builds interactive options for huh select components.
 func RoleSelectOptions() []huh.Option[int] {
 	roleSelectOptions := make([]huh.Option[int], 0, len(Roles))
