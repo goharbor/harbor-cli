@@ -157,7 +157,6 @@ func resolveConfigFilePath(path string, source string) (string, error) {
 }
 
 // Helper function to determine the config path
-// Helper function to determine the config path
 func DetermineConfigPath(cfgFile string, userSpecifiedConfig bool) (string, error) {
 	var harborConfigPath string
 	var err error
