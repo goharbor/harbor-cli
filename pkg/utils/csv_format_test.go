@@ -15,9 +15,12 @@ package utils_test
 
 import (
 	"bytes"
+	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/repository"
@@ -70,15 +73,18 @@ func TestPrintFormatCSVDoesNotPanic(t *testing.T) {
 
 	t.Run("api list response prints its payload", func(t *testing.T) {
 		resp := repository.ListRepositoriesOK{Payload: []*models.Repository{{Name: "alpha"}, {Name: "beta"}}}
-		want, err := captureStdout(t, func() error { return utils.PrintFormat(resp.Payload, "csv") })
-		require.NoError(t, err)
-		require.Contains(t, want, "alpha")
-		out, err := captureStdout(t, func() error { return utils.PrintFormat(resp, "csv") })
-		require.NoError(t, err)
-		assert.Equal(t, want, out)
-		out, err = captureStdout(t, func() error { return utils.PrintFormat(&resp, "csv") })
-		require.NoError(t, err)
-		assert.Equal(t, want, out)
+		for _, value := range []any{resp, &resp} {
+			out, err := captureStdout(t, func() error { return utils.PrintFormat(value, "csv") })
+			require.NoError(t, err)
+			records, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+			require.NoError(t, err)
+			require.Len(t, records, 3, "expected a header and two repository rows")
+			nameColumn := slices.Index(records[0], "Name")
+			require.NotEqual(t, -1, nameColumn, "missing Name column")
+			assert.Equal(t, "alpha", records[1][nameColumn])
+			assert.Equal(t, "beta", records[2][nameColumn])
+			assert.NotContains(t, records[0], "Payload")
+		}
 	})
 
 	t.Run("single object with a payload field prints one row", func(t *testing.T) {
