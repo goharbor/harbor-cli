@@ -20,7 +20,7 @@ func TestUserListEmptyOutputFormat(t *testing.T) {
 			t.Cleanup(func() { viper.Set("output-format", "") })
 
 			output := captureStdout(t, func() {
-				if err := ListCmd().RunE(ListCmd(), nil); err != nil {
+				if err := UserListCmd().RunE(UserListCmd(), nil); err != nil {
 					t.Fatalf("list users: %v", err)
 				}
 			})
