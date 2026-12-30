@@ -275,6 +275,12 @@ func GetLabelIdFromUser(opts api.ListFlags) (int64, error) {
 			labelId <- result{0, err}
 			return
 		}
+
+		if len(response.Payload) == 0 {
+			labelId <- result{0, errors.New("no labels found")}
+			return
+		}
+
 		choice, err := lview.LabelList(response.Payload)
 		if err != nil {
 			labelId <- result{0, err}
