@@ -30,8 +30,6 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// ErrKeyNotFound is returned by a KeyringProvider when no value is stored.
-// Any other error from Get means the keyring could not be read.
 var ErrKeyNotFound = errors.New("key not found")
 
 type KeyringProvider interface {
@@ -170,8 +168,6 @@ func GetKeyringProvider() KeyringProvider {
 }
 
 func SetKeyringProvider(provider KeyringProvider) {
-	// Without this, the first ensureKeyringProvider call would replace the
-	// provider that was just set.
 	keyringProviderOnce.Do(func() {})
 	keyringProvider = provider
 }
