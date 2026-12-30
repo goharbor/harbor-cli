@@ -35,7 +35,7 @@ func ListScannerCommand() *cobra.Command {
 			}
 
 			scanners := scannersResp.Payload
-			if len(scanners) == 0 {
+			if len(scanners) == 0 && viper.GetString("output-format") == "" {
 				fmt.Println("No scanners found")
 				return nil
 			}
