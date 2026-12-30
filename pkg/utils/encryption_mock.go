@@ -35,7 +35,7 @@ func (m *MockKeyring) Get(service, user string) (string, error) {
 	if val, ok := m.store[service][user]; ok {
 		return val, nil
 	}
-	return "", fmt.Errorf("key not found")
+	return "", ErrKeyNotFound
 }
 
 func (m *MockKeyring) Delete(service, user string) error {
