@@ -35,6 +35,7 @@ func UserListCmd() *cobra.Command {
 		Args:    cobra.ExactArgs(0),
 		Aliases: []string{"ls"},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			allUsers = []*models.UserResp{}
 			if err := utils.ValidatePagination(opts.Page, opts.PageSize); err != nil {
 				return err
 			}
