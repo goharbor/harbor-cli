@@ -27,7 +27,7 @@ import (
 
 func UserListCmd() *cobra.Command {
 	var opts api.ListFlags
-	var allUsers []*models.UserResp
+	allUsers := []*models.UserResp{}
 
 	cmd := &cobra.Command{
 		Use:     "list",
@@ -67,9 +67,9 @@ func UserListCmd() *cobra.Command {
 					}
 					return fmt.Errorf("failed to list users: %v", err)
 				}
-				allUsers = response.Payload
+				allUsers = append(allUsers, response.Payload...)
 			}
-			if len(allUsers) == 0 {
+			if len(allUsers) == 0 && viper.GetString("output-format") == "" {
 				fmt.Println("No users found")
 				return nil
 			}
