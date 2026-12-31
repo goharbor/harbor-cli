@@ -24,7 +24,7 @@ import (
 	"github.com/goharbor/harbor-cli/pkg/utils"
 )
 
-func TestGetHarborInfoMalformedCredentials(t *testing.T) {
+func TestGetCLIInfoMalformedCredentials(t *testing.T) {
 	tests := []struct {
 		name        string
 		credentials interface{}
@@ -82,7 +82,7 @@ func TestGetHarborInfoMalformedCredentials(t *testing.T) {
 			utils.ClientOnce.Do(func() {})
 			utils.ClientErr = nil
 
-			_, err := GetHarborInfo()
+			_, err := GetCLIInfo()
 			assert.EqualError(t, err, tc.wantErr)
 		})
 	}
