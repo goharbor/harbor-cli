@@ -233,3 +233,11 @@ func TestBuildQueryParam_ValueContainingEquals(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "description=~env=prod,name=a=b", result)
 }
+
+func TestBuildQueryParam_RangeValueWithEquals(t *testing.T) {
+	result, err := utils.BuildQueryParam(nil, nil, []string{"label=a=b"}, []string{"label"})
+	assert.NoError(t, err)
+	assert.Equal(t, "label=[a=b]", result)
+}
+
+
