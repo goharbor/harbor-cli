@@ -75,9 +75,18 @@ func GetCLIInfo() (*CLIInfo, error) {
 	var previousRegistries []string
 
 	for _, cred := range creds {
-		c := cred.(map[string]interface{})
-		addr := c["serveraddress"].(string)
-		name := c["name"].(string)
+		c, ok := cred.(map[string]interface{})
+		if !ok {
+			return nil, fmt.Errorf("cli info: invalid credential entry, expected map")
+		}
+		addr, ok := c["serveraddress"].(string)
+		if !ok {
+			return nil, fmt.Errorf("cli info: invalid credential entry, missing serveraddress")
+		}
+		name, ok := c["name"].(string)
+		if !ok {
+			return nil, fmt.Errorf("cli info: invalid credential entry, missing name")
+		}
 
 		if name == currentCred {
 			registryAddress = addr
