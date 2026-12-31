@@ -311,3 +311,10 @@ func TestCamelCaseToHR(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatUrlUppercaseScheme(t *testing.T) {
+	assert.Equal(t, "HTTPS://example.com", utils.FormatUrl("HTTPS://example.com"))
+	assert.Equal(t, "https://example.com", utils.FormatUrl("  https://example.com  "))
+}
+
+
