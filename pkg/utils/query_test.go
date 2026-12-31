@@ -172,15 +172,13 @@ func TestBuildQueryParam_InvalidKeyRange(t *testing.T) {
 }
 
 func TestBuildQueryParam_FuzzyValueContainsEquals(t *testing.T) {
-	// Documents current behavior: values containing "=" are rejected
-	// because the arg is split on every "=" (strings.Split).
-	_, err := utils.BuildQueryParam(
+	result, err := utils.BuildQueryParam(
 		[]string{"name=foo=bar"},
 		nil, nil,
 		[]string{"name"},
 	)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid fuzzy arg")
+	assert.NoError(t, err)
+	assert.Equal(t, "name=~foo=bar", result)
 }
 
 func TestBuildQueryParam_EmptyValue(t *testing.T) {
@@ -222,4 +220,16 @@ func TestBuildQueryParam_EmptyRangeBounds(t *testing.T) {
 	)
 	assert.NoError(t, err)
 	assert.Equal(t, "size=[~100]", result)
+}
+
+
+func TestBuildQueryParam_ValueContainingEquals(t *testing.T) {
+	result, err := utils.BuildQueryParam(
+		[]string{"description=env=prod"},
+		[]string{"name=a=b"},
+		nil,
+		[]string{"description", "name"},
+	)
+	assert.NoError(t, err)
+	assert.Equal(t, "description=~env=prod,name=a=b", result)
 }
