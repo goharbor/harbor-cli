@@ -42,8 +42,8 @@ func UserListCmd() *cobra.Command {
 
 			if opts.PageSize == 0 {
 				pageOpts := opts
-						pageOpts.PageSize = 100
-					pageOpts.Page = 1
+				pageOpts.PageSize = 100
+				pageOpts.Page = 1
 				for {
 					response, err := api.ListUsers(pageOpts)
 					if err != nil {
@@ -55,7 +55,7 @@ func UserListCmd() *cobra.Command {
 
 					allUsers = append(allUsers, response.Payload...)
 
-							if len(response.Payload) < int(pageOpts.PageSize) {
+				if len(response.Payload) < int(pageOpts.PageSize) {
 						break
 					}
 					pageOpts.Page++
