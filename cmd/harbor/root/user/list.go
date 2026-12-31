@@ -27,7 +27,7 @@ import (
 
 func UserListCmd() *cobra.Command {
 	var opts api.ListFlags
-	var allUsers []*models.UserResp
+
 
 	cmd := &cobra.Command{
 		Use:     "list",
@@ -35,16 +35,17 @@ func UserListCmd() *cobra.Command {
 		Args:    cobra.ExactArgs(0),
 		Aliases: []string{"ls"},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			allUsers := []*models.UserResp{}
 			if err := utils.ValidatePagination(opts.Page, opts.PageSize); err != nil {
 				return err
 			}
 
 			if opts.PageSize == 0 {
-				opts.PageSize = 100
-				opts.Page = 1
-
+				pageOpts := opts
+				pageOpts.PageSize = 100
+				pageOpts.Page = 1
 				for {
-					response, err := api.ListUsers(opts)
+					response, err := api.ListUsers(pageOpts)
 					if err != nil {
 						if isUnauthorizedError(err) {
 							return fmt.Errorf("permission denied: Admin privileges are required to execute this command.")
@@ -54,10 +55,10 @@ func UserListCmd() *cobra.Command {
 
 					allUsers = append(allUsers, response.Payload...)
 
-					if len(response.Payload) < int(opts.PageSize) {
+				if len(response.Payload) < int(pageOpts.PageSize) {
 						break
 					}
-					opts.Page++
+					pageOpts.Page++
 				}
 			} else {
 				response, err := api.ListUsers(opts)
@@ -67,9 +68,9 @@ func UserListCmd() *cobra.Command {
 					}
 					return fmt.Errorf("failed to list users: %v", err)
 				}
-				allUsers = response.Payload
+				allUsers = append(allUsers, response.Payload...)
 			}
-			if len(allUsers) == 0 {
+			if len(allUsers) == 0 && viper.GetString("output-format") == "" {
 				fmt.Println("No users found")
 				return nil
 			}
