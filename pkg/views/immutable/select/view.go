@@ -15,6 +15,7 @@ package immutable
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -27,23 +28,18 @@ func ImmutableList(immutablerule []*models.ImmutableRule) (int64, error) {
 
 	items := map[string]int64{}
 	for i, r := range immutablerule {
-		scopeSelectors := make([]string, len(r.ScopeSelectors))
-		tagSelectors := make([]string, len(r.TagSelectors))
-		for _, scope := range r.ScopeSelectors {
-			for i, repo := range scope {
-				scopeSelectors[i] = fmt.Sprintf("%s %s", repo.Decoration, repo.Pattern)
+		var repos, tags []string
+		for _, repo := range r.ScopeSelectors["repository"] {
+			repos = append(repos, repo.Decoration+" "+repo.Pattern)
+		}
+		for _, tag := range r.TagSelectors {
+			if tag != nil {
+				tags = append(tags, tag.Decoration+" "+tag.Pattern)
 			}
 		}
-		for i, tag := range r.TagSelectors {
-			tagSelectors[i] = fmt.Sprintf("%s %s", tag.Decoration, tag.Pattern)
-		}
-		for _, scope := range scopeSelectors {
-			for _, tag := range tagSelectors {
-				immutablename := fmt.Sprintf("for the %s, tags %s", scope, tag)
-				items[immutablename] = r.ID
-				itemsList[i] = selection.Item(immutablename)
-			}
-		}
+		label := fmt.Sprintf("ID %d: repositories [%s], tags [%s]", r.ID, strings.Join(repos, ", "), strings.Join(tags, ", "))
+		items[label] = r.ID
+		itemsList[i] = selection.Item(label)
 	}
 
 	m := selection.NewModel(itemsList, "Immutable Rule")

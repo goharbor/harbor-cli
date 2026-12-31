@@ -41,7 +41,14 @@ func CreateImmutable(opts create.CreateView, projectName string) error {
 		},
 	}
 
-	_, err = client.Immutable.CreateImmuRule(ctx, &immutable.CreateImmuRuleParams{ProjectNameOrID: projectName, ImmutableRule: &models.ImmutableRule{TagSelectors: []*models.ImmutableSelector{tagSelector}, ScopeSelectors: scopeSelector}})
+	_, err = client.Immutable.CreateImmuRule(ctx, &immutable.CreateImmuRuleParams{
+		ProjectNameOrID: projectName,
+		XIsResourceName: new(true),
+		ImmutableRule: &models.ImmutableRule{
+			TagSelectors:   []*models.ImmutableSelector{tagSelector},
+			ScopeSelectors: scopeSelector,
+		},
+	})
 
 	if err != nil {
 		return err
@@ -49,6 +56,20 @@ func CreateImmutable(opts create.CreateView, projectName string) error {
 
 	fmt.Println("Added Tag Immutability Rule")
 	return nil
+}
+
+func UpdateImmutable(projectName string, rule *models.ImmutableRule) error {
+	ctx, client, err := utils.ContextWithClient()
+	if err != nil {
+		return err
+	}
+	_, err = client.Immutable.UpdateImmuRule(ctx, &immutable.UpdateImmuRuleParams{
+		ProjectNameOrID: projectName,
+		XIsResourceName: new(true),
+		ImmutableRuleID: rule.ID,
+		ImmutableRule:   rule,
+	})
+	return err
 }
 
 func ListImmutable(projectName string) (immutable.ListImmuRulesOK, error) {

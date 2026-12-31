@@ -24,6 +24,7 @@ import (
 	"github.com/goharbor/go-client/pkg/harbor"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/utils"
+	"github.com/goharbor/harbor-cli/pkg/views/immutable/create"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +34,7 @@ import (
 func usePagedImmutableServer(t *testing.T, total int) {
 	t.Helper()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	useImmutableServer(t, func(w http.ResponseWriter, r *http.Request) {
 		page, pageSize := 1, 10
 		if v := r.URL.Query().Get("page"); v != "" {
 			page, _ = strconv.Atoi(v)
@@ -48,7 +49,12 @@ func usePagedImmutableServer(t *testing.T, total int) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(rules)
-	}))
+	})
+}
+
+func useImmutableServer(t *testing.T, handler http.HandlerFunc) {
+	t.Helper()
+	srv := httptest.NewServer(handler)
 
 	utils.ClientOnce = sync.Once{}
 	utils.ClientOnce.Do(func() {})
@@ -61,6 +67,19 @@ func usePagedImmutableServer(t *testing.T, total int) {
 		utils.ClientInstance = nil
 		utils.ClientErr = nil
 	})
+}
+
+func TestCreateImmutableNumericProject(t *testing.T) {
+	useImmutableServer(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/api/v2.0/projects/2024/immutabletagrules", r.URL.Path)
+		assert.Equal(t, "true", r.Header.Get("X-Is-Resource-Name"))
+		w.WriteHeader(http.StatusCreated)
+	})
+	require.NoError(t, CreateImmutable(create.CreateView{
+		ScopeSelectors: create.ImmutableSelector{Decoration: "repoMatches", Pattern: "**"},
+		TagSelectors:   create.ImmutableSelector{Decoration: "matches", Pattern: "release-*"},
+	}, "2024"))
 }
 
 func TestListImmutableReadsAllPages(t *testing.T) {
