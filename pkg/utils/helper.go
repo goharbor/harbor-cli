@@ -54,7 +54,7 @@ func FormatCreatedTime(timestamp string) (string, error) {
 }
 
 func FormatUrl(url string) string {
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+	url = strings.TrimSpace(url) 	lower := strings.ToLower(url) 	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		url = "https://" + url
 	}
 
