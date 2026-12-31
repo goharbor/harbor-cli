@@ -24,6 +24,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
+	"github.com/goharbor/harbor-cli/pkg/api"
+	"github.com/goharbor/harbor-cli/pkg/views/immutable/create"
 	"github.com/stretchr/testify/require"
 )
 
@@ -66,4 +69,47 @@ func Test_TagImmutableList_ShowsAllRules(t *testing.T) {
 	var rules []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(out), &rules), "output: %s", out)
 	require.Len(t, rules, ruleCount)
+}
+
+func Test_TagImmutableUpdate_PreservesSelectors(t *testing.T) {
+	loginAndReload(t)
+	project := fmt.Sprint(time.Now().UnixNano())
+	doJSON(t, http.MethodPost, "/api/v2.0/projects", map[string]string{"project_name": project}, nil)
+	// The usual cleanup helper sends no name header and would interpret this name as an ID.
+	t.Cleanup(func() { require.NoError(t, api.DeleteProject(project, false, false)) })
+	id, err := api.GetProjectIDFromName(project)
+	require.NoError(t, err)
+	path := fmt.Sprintf("/api/v2.0/projects/%d/immutabletagrules", id)
+	rule := models.ImmutableRule{
+		TagSelectors: []*models.ImmutableSelector{
+			{Kind: "doublestar", Decoration: "matches", Pattern: "v*"},
+			{Kind: "doublestar", Decoration: "matches", Pattern: "stable"},
+		},
+		ScopeSelectors: map[string][]models.ImmutableSelector{
+			"repository": {
+				{Kind: "doublestar", Decoration: "repoMatches", Pattern: "app"},
+				{Kind: "doublestar", Decoration: "repoMatches", Pattern: "api"},
+			},
+		},
+	}
+	doJSON(t, http.MethodPost, path, rule, nil)
+	var before, after []models.ImmutableRule
+	doJSON(t, http.MethodGet, path, nil, &before)
+	require.Len(t, before, 1)
+	require.Len(t, before[0].TagSelectors, 2)
+	require.Len(t, before[0].ScopeSelectors["repository"], 2)
+
+	err = harbor(t, "tag", "immutable", "update", project, "--id", fmt.Sprint(before[0].ID), "--tag-pattern", "release-*")
+	require.NoError(t, err)
+	doJSON(t, http.MethodGet, path, nil, &after)
+	before[0].TagSelectors[0].Pattern = "release-*"
+	require.Equal(t, before, after)
+
+	require.NoError(t, api.CreateImmutable(create.CreateView{
+		ScopeSelectors: create.ImmutableSelector{Decoration: "repoMatches", Pattern: "**"},
+		TagSelectors:   create.ImmutableSelector{Decoration: "matches", Pattern: "nightly"},
+	}, project))
+	var rules []models.ImmutableRule
+	doJSON(t, http.MethodGet, path, nil, &rules)
+	require.Len(t, rules, 2)
 }

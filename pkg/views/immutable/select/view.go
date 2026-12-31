@@ -15,6 +15,9 @@ package immutable
 
 import (
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -22,28 +25,39 @@ import (
 	"github.com/goharbor/harbor-cli/pkg/views/base/selection"
 )
 
+func scopeLabels(scopes map[string][]models.ImmutableSelector) string {
+	var labels []string
+	for _, name := range slices.Sorted(maps.Keys(scopes)) {
+		var selectors []string
+		for _, selector := range scopes[name] {
+			selectors = append(selectors, selector.Decoration+" "+selector.Pattern)
+		}
+		if name == "repository" {
+			name = "repositories"
+		}
+		labels = append(labels, fmt.Sprintf("%s [%s]", name, strings.Join(selectors, ", ")))
+	}
+	return strings.Join(labels, ", ")
+}
+
 func ImmutableList(immutablerule []*models.ImmutableRule) (int64, error) {
 	itemsList := make([]list.Item, len(immutablerule))
 
 	items := map[string]int64{}
 	for i, r := range immutablerule {
-		scopeSelectors := make([]string, len(r.ScopeSelectors))
-		tagSelectors := make([]string, len(r.TagSelectors))
-		for _, scope := range r.ScopeSelectors {
-			for i, repo := range scope {
-				scopeSelectors[i] = fmt.Sprintf("%s %s", repo.Decoration, repo.Pattern)
+		var tags []string
+		for _, tag := range r.TagSelectors {
+			if tag != nil {
+				tags = append(tags, tag.Decoration+" "+tag.Pattern)
 			}
 		}
-		for i, tag := range r.TagSelectors {
-			tagSelectors[i] = fmt.Sprintf("%s %s", tag.Decoration, tag.Pattern)
+		scopes := scopeLabels(r.ScopeSelectors)
+		if scopes != "" {
+			scopes += ", "
 		}
-		for _, scope := range scopeSelectors {
-			for _, tag := range tagSelectors {
-				immutablename := fmt.Sprintf("for the %s, tags %s", scope, tag)
-				items[immutablename] = r.ID
-				itemsList[i] = selection.Item(immutablename)
-			}
-		}
+		label := fmt.Sprintf("ID %d: %stags [%s]", r.ID, scopes, strings.Join(tags, ", "))
+		items[label] = r.ID
+		itemsList[i] = selection.Item(label)
 	}
 
 	m := selection.NewModel(itemsList, "Immutable Rule")

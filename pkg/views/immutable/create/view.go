@@ -17,7 +17,7 @@ import (
 	"errors"
 
 	"github.com/charmbracelet/huh"
-	log "github.com/sirupsen/logrus"
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 )
 
 type CreateView struct {
@@ -30,58 +30,59 @@ type ImmutableSelector struct {
 	Pattern    string `json:"pattern,omitempty"`
 }
 
-func CreateImmutableView(createView *CreateView) {
-	theme := huh.ThemeCharm()
-	err := huh.NewForm(
-		huh.NewGroup(
-			huh.NewSelect[string]().
-				Title("\nFor the repositories\n").
-				Options(
-					huh.NewOption("matching", "repoMatches"),
-					huh.NewOption("excluding", "repoExcludes"),
-				).Value(&createView.ScopeSelectors.Decoration).
-				Validate(func(str string) error {
-					if str == "" {
-						return errors.New("decoration cannot be empty")
-					}
-					return nil
-				}),
-			huh.NewInput().
-				Title("List of repositories").
-				Value(&createView.ScopeSelectors.Pattern).
-				Description("Enter multiple comma separated repos,repo*,or **").
-				Validate(func(str string) error {
-					if str == "" {
-						return errors.New("pattern cannot be empty")
-					}
-					return nil
-				}),
-			huh.NewSelect[string]().
-				Title("Tags\n").
-				Options(
-					huh.NewOption("matching", "matches"),
-					huh.NewOption("excluding", "excludes"),
-				).Value(&createView.TagSelectors.Decoration).
-				Validate(func(str string) error {
-					if str == "" {
-						return errors.New("decoration cannot be empty")
-					}
-					return nil
-				}),
-			huh.NewInput().
-				Title("List of Tags").
-				Value(&createView.TagSelectors.Pattern).
-				Description("Enter multiple comma separated repos,repo*,or **").
-				Validate(func(str string) error {
-					if str == "" {
-						return errors.New("pattern cannot be empty")
-					}
-					return nil
-				}),
-		),
-	).WithTheme(theme).Run()
+func CreateImmutableView(createView *CreateView) error {
+	return selectorForm(&createView.ScopeSelectors, &createView.TagSelectors)
+}
 
-	if err != nil {
-		log.Fatal(err)
+// EditImmutableView only offers selectors present in the stored rule.
+func EditImmutableView(repo, tag *models.ImmutableSelector) error {
+	var scope, tags *ImmutableSelector
+	if repo != nil {
+		scope = &ImmutableSelector{Decoration: repo.Decoration, Pattern: repo.Pattern}
+	}
+	if tag != nil {
+		tags = &ImmutableSelector{Decoration: tag.Decoration, Pattern: tag.Pattern}
+	}
+	if err := selectorForm(scope, tags); err != nil {
+		return err
+	}
+	if repo != nil {
+		repo.Decoration, repo.Pattern = scope.Decoration, scope.Pattern
+	}
+	if tag != nil {
+		tag.Decoration, tag.Pattern = tags.Decoration, tags.Pattern
+	}
+	return nil
+}
+
+func selectorForm(repo, tag *ImmutableSelector) error {
+	var fields []huh.Field
+	if repo != nil {
+		fields = append(fields, selectorFields(repo, "\nFor the repositories\n", "List of repositories", "repoMatches", "repoExcludes")...)
+	}
+	if tag != nil {
+		fields = append(fields, selectorFields(tag, "Tags\n", "List of Tags", "matches", "excludes")...)
+	}
+	if len(fields) == 0 {
+		return errors.New("rule has no editable selectors")
+	}
+	return huh.NewForm(huh.NewGroup(fields...)).WithTheme(huh.ThemeCharm()).Run()
+}
+
+func selectorFields(selector *ImmutableSelector, title, label, match, exclude string) []huh.Field {
+	options := []huh.Option[string]{huh.NewOption("matching", match), huh.NewOption("excluding", exclude)}
+	if mode := selector.Decoration; mode != "" && mode != match && mode != exclude {
+		options = append(options, huh.NewOption(mode, mode))
+	}
+	return []huh.Field{
+		huh.NewSelect[string]().Title(title).Options(options...).Value(&selector.Decoration),
+		huh.NewInput().Title(label).Value(&selector.Pattern).
+			Description("Enter multiple comma separated repos,repo*,or **").
+			Validate(func(str string) error {
+				if str == "" {
+					return errors.New("pattern cannot be empty")
+				}
+				return nil
+			}),
 	}
 }

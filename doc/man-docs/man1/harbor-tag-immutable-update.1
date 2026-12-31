@@ -1,0 +1,66 @@
+.nh
+.TH "HARBOR" "1"  "Harbor Community" "Harbor User Manuals"
+
+.SH NAME
+harbor-tag-immutable-update - Update an immutable tag rule
+
+
+.SH SYNOPSIS
+\fBharbor tag immutable update [PROJECT_NAME] [flags]\fP
+
+
+.SH DESCRIPTION
+Select a rule by ID or choose it interactively. Edit the first tag and repository selectors. Additional selectors are preserved. Omit edit flags to open the form.
+
+
+.SH OPTIONS
+\fB-h\fP, \fB--help\fP[=false]
+	help for update
+
+.PP
+\fB--id\fP=0
+	Rule ID (choose interactively if omitted)
+
+.PP
+\fB--repo-decoration\fP=""
+	Repository matching mode (repoMatches or repoExcludes)
+
+.PP
+\fB--repo-pattern\fP=""
+	First repository pattern
+
+.PP
+\fB--tag-decoration\fP=""
+	Tag matching mode (matches or excludes)
+
+.PP
+\fB--tag-pattern\fP=""
+	First tag pattern
+
+
+.SH OPTIONS INHERITED FROM PARENT COMMANDS
+\fB-c\fP, \fB--config\fP=""
+	config file (default is $HOME/.config/harbor-cli/config.yaml)
+
+.PP
+\fB-l\fP, \fB--log-format\fP="text"
+	Output format for logging. One of: json|text
+
+.PP
+\fB-o\fP, \fB--output-format\fP=""
+	Output format. One of: json|yaml|csv
+
+.PP
+\fB-v\fP, \fB--verbose\fP[=false]
+	verbose output
+
+
+.SH EXAMPLE
+.EX
+  harbor tag immutable update my-project
+  harbor tag immutable update 2024 --id 7 --tag-pattern "release-*"
+.EE
+
+
+.SH SEE ALSO
+\fBharbor-tag-immutable(1)\fP
