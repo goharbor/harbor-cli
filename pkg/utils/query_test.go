@@ -182,15 +182,15 @@ func TestBuildQueryParam_FuzzyValueContainsEquals(t *testing.T) {
 }
 
 func TestBuildQueryParam_EmptyValue(t *testing.T) {
-	// Documents current behavior: an empty value passes the length check
-	// and produces an empty query term.
+	// An empty fuzzy or match value is rejected.
+	//
 	fuzzy, err := utils.BuildQueryParam(
 		[]string{"name="},
 		nil, nil,
 		[]string{"name"},
 	)
-	assert.NoError(t, err)
-	assert.Equal(t, "name=~", fuzzy)
+	assert.Error(t, err)
+	assert.Empty(t, fuzzy)
 
 	match, err := utils.BuildQueryParam(
 		nil,
@@ -198,8 +198,8 @@ func TestBuildQueryParam_EmptyValue(t *testing.T) {
 		nil,
 		[]string{"name"},
 	)
-	assert.NoError(t, err)
-	assert.Equal(t, "name=", match)
+	assert.Error(t, err)
+	assert.Empty(t, match)
 }
 
 func TestBuildQueryParam_EmptyRangeBounds(t *testing.T) {
