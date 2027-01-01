@@ -20,7 +20,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/huh"
+	v2client "github.com/goharbor/go-client/pkg/sdk/v2.0/client"
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/client/registry"
+	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
 	"github.com/goharbor/harbor-cli/pkg/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
@@ -41,27 +43,51 @@ func getRegistryList() (*registry.ListRegistriesOK, error) {
 		log.Errorf("failed to initialize client: %v", err)
 		return nil, err
 	}
-	ctx := context.Background()
-	var response *registry.ListRegistriesOK
-	response, err = client.Registry.ListRegistries(ctx, &registry.ListRegistriesParams{})
-	if err != nil {
-		return nil, err
-	}
+	return listAllRegistries(context.Background(), client)
+}
 
-	return response, nil
+// listAllRegistries reads every page of registries. Without a page size
+// Harbor returns only the first 10, so the registry choice for a proxy cache
+// project would leave out all others.
+func listAllRegistries(ctx context.Context, client *v2client.HarborAPI) (*registry.ListRegistriesOK, error) {
+	pageSize := utils.MaxPageSize
+	registries := []*models.Registry{}
+	for page := int64(1); ; page++ {
+		response, err := client.Registry.ListRegistries(ctx, &registry.ListRegistriesParams{
+			Page:     &page,
+			PageSize: &pageSize,
+		})
+		if err != nil {
+			return nil, err
+		}
+		registries = append(registries, response.Payload...)
+		if int64(len(response.Payload)) < pageSize {
+			return &registry.ListRegistriesOK{XTotalCount: int64(len(registries)), Payload: registries}, nil
+		}
+	}
+}
+
+// proxyCacheValidator blocks Proxy Cache when the registries could not be
+// listed. A regular project needs no registry, so it can still be created.
+func proxyCacheValidator(listErr error) func(bool) error {
+	return func(proxyCache bool) error {
+		if proxyCache && listErr != nil {
+			return fmt.Errorf("cannot create a proxy cache project, failed to list registries: %v", utils.ParseHarborErrorMsg(listErr))
+		}
+		return nil
+	}
 }
 
 func CreateProjectView(createView *CreateView) error {
 	theme := huh.ThemeCharm()
 	// I want it to be a map of registry ID to registry name
-	registries, err := getRegistryList()
-	if err != nil {
-		return err
-	}
+	registries, listErr := getRegistryList()
 	registryOptions := map[string]string{}
-	for _, registry := range registries.Payload {
-		regiId := fmt.Sprintf("%d", registry.ID)
-		registryOptions[regiId] = fmt.Sprintf("%s (%s)", registry.Name, registry.URL)
+	if listErr == nil {
+		for _, registry := range registries.Payload {
+			regiId := fmt.Sprintf("%d", registry.ID)
+			registryOptions[regiId] = fmt.Sprintf("%s (%s)", registry.Name, registry.URL)
+		}
 	}
 
 	var registrySelectOptions []huh.Option[string]
@@ -69,7 +95,7 @@ func CreateProjectView(createView *CreateView) error {
 		registrySelectOptions = append(registrySelectOptions, huh.NewOption(name, id))
 	}
 
-	err = huh.NewForm(
+	err := huh.NewForm(
 		huh.NewGroup(
 			huh.NewInput().
 				Title("Project Name").
@@ -104,6 +130,7 @@ func CreateProjectView(createView *CreateView) error {
 			huh.NewConfirm().
 				Title("Proxy Cache").
 				Value(&createView.ProxyCache).
+				Validate(proxyCacheValidator(listErr)).
 				Affirmative("yes").
 				Negative("no"),
 		),
