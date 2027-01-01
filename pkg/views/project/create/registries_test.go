@@ -16,6 +16,7 @@ package create
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -83,4 +84,17 @@ func TestListAllRegistriesReturnsServerError(t *testing.T) {
 
 	_, err := listAllRegistries(context.Background(), client)
 	require.Error(t, err)
+}
+
+func TestProxyCacheValidator(t *testing.T) {
+	failed := proxyCacheValidator(errors.New("page 2 failed"))
+	if err := failed(false); err != nil {
+		t.Errorf("regular project must not be blocked, got %v", err)
+	}
+	if err := failed(true); err == nil {
+		t.Error("proxy cache project must be blocked when registries cannot be listed")
+	}
+	if err := proxyCacheValidator(nil)(true); err != nil {
+		t.Errorf("proxy cache must be allowed when the listing worked, got %v", err)
+	}
 }
