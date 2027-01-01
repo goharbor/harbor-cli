@@ -25,7 +25,7 @@ func BuildQueryParam(fuzzy, match, ranges []string, validKeys []string) (string,
 	// Fuzzy
 	for _, v := range fuzzy {
 		kv := strings.SplitN(v, "=", 2)
-		if len(kv) != 2 {
+		if len(kv) != 2 || kv[0] == "" || kv[1] == "" {
 			return "", fmt.Errorf("invalid fuzzy arg: %s ", v)
 		}
 
@@ -39,7 +39,7 @@ func BuildQueryParam(fuzzy, match, ranges []string, validKeys []string) (string,
 	// Exact Match's
 	for _, v := range match {
 		kv := strings.SplitN(v, "=", 2)
-		if len(kv) != 2 {
+		if len(kv) != 2 || kv[0] == "" || kv[1] == "" {
 			return "", fmt.Errorf("invalid match arg: %s ", v)
 		}
 
