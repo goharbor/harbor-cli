@@ -211,6 +211,7 @@ func validatePolicyFilters(filters []*PolicyFilter) error {
 
 	hasRepositoryFilter := false
 	hasTagFilter := false
+	seenTypes := make(map[string]bool, len(filters))
 	for i, filter := range filters {
 		if filter == nil {
 			return fmt.Errorf("filters[%d] is required", i)
@@ -225,6 +226,11 @@ func validatePolicyFilters(filters []*PolicyFilter) error {
 		default:
 			return fmt.Errorf("filters[%d].type must be one of [repository, tag, label], got: %s", i, filter.Type)
 		}
+
+		if seenTypes[filter.Type] {
+			return fmt.Errorf("filters[%d].type %q is duplicated", i, filter.Type)
+		}
+		seenTypes[filter.Type] = true
 
 		if strings.TrimSpace(filter.Value) == "" {
 			return fmt.Errorf("filters[%d].value is required", i)
