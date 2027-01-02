@@ -127,9 +127,7 @@ or leave them out and use the interactive prompt to select and update a webhook.
 	return cmd
 }
 
-// keepUnsetFields copies the existing policy's values into the fields of opts
-// that were not set by a flag. Harbor replaces the whole policy on update, so
-// a field left at its flag default would otherwise be reset.
+// Harbor replaces the whole policy on update.
 func keepUnsetFields(cmd *cobra.Command, opts *edit.EditView, existing models.WebhookPolicy) {
 	flags := cmd.Flags()
 
