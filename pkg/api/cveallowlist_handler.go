@@ -82,33 +82,43 @@ func mergeAllowlistItems(existing []*models.CVEAllowlistItem, ids string) []*mod
 	return items
 }
 
+// allowlistExpiry keeps the current expiry unless opts sets a new one. Harbor
+// treats 0 as already expired, so a stored 0 is not carried over.
+func allowlistExpiry(current *int64, opts update.UpdateView) (*int64, error) {
+	if opts.IsExpire {
+		expiresAt, err := parseExpireDate(opts.ExpireDate)
+		if err != nil {
+			return nil, err
+		}
+		return &expiresAt, nil
+	}
+	if current != nil && *current == 0 {
+		current = nil
+	}
+	return current, nil
+}
+
 func UpdateSystemCve(opts update.UpdateView) error {
 	ctx, client, err := utils.ContextWithClient()
 	if err != nil {
 		return err
 	}
-	// Harbor treats expires_at 0 as already expired, so an allowlist that
-	// never expires leaves the field out.
-	var expiresAt *int64
-	if opts.IsExpire {
-		unixTimestamp, err := parseExpireDate(opts.ExpireDate)
-		if err != nil {
-			return err
-		}
-		expiresAt = &unixTimestamp
-	}
 
-	// Harbor replaces the whole system allowlist on PUT, so send the current
-	// items along with the new ones.
+	// Harbor replaces the whole system allowlist on PUT, so carry over the
+	// current items and expiry.
 	current, err := ListSystemCve()
 	if err != nil {
 		return fmt.Errorf("failed to get the current CVE allowlist: %w", err)
 	}
-	var existing []*models.CVEAllowlistItem
-	if current.Payload != nil {
-		existing = current.Payload.Items
+	allowlist := current.Payload
+	if allowlist == nil {
+		allowlist = &models.CVEAllowlist{}
 	}
-	items := mergeAllowlistItems(existing, opts.CveId)
+	expiresAt, err := allowlistExpiry(allowlist.ExpiresAt, opts)
+	if err != nil {
+		return err
+	}
+	items := mergeAllowlistItems(allowlist.Items, opts.CveId)
 
 	response, err := client.SystemCVEAllowlist.PutSystemCVEAllowlist(ctx, &system_cve_allowlist.PutSystemCVEAllowlistParams{Allowlist: &models.CVEAllowlist{Items: items, ExpiresAt: expiresAt}})
 	if err != nil {

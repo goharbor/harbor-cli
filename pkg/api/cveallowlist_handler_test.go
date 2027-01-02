@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/goharbor/go-client/pkg/sdk/v2.0/models"
+	"github.com/goharbor/harbor-cli/pkg/views/cveallowlist/update"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -48,6 +49,40 @@ func TestMergeAllowlistItems(t *testing.T) {
 				ids = append(ids, item.CVEID)
 			}
 			assert.Equal(t, tt.want, ids)
+		})
+	}
+}
+
+func TestAllowlistExpiry(t *testing.T) {
+	zero := int64(0)
+	current := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC).Unix()
+	leapDay := time.Date(2028, time.February, 29, 0, 0, 0, 0, time.UTC).Unix()
+	newExpiry := update.UpdateView{IsExpire: true, ExpireDate: "2028-02-29"}
+
+	tests := []struct {
+		name    string
+		current *int64
+		opts    update.UpdateView
+		want    *int64
+		wantErr bool
+	}{
+		{name: "keeps the current expiry", current: &current, want: &current},
+		{name: "stays unset", current: nil, want: nil},
+		{name: "drops a stored 0", current: &zero, want: nil},
+		{name: "new expiry replaces the current one", current: &current, opts: newExpiry, want: &leapDay},
+		{name: "new expiry on a list without one", current: nil, opts: newExpiry, want: &leapDay},
+		{name: "invalid new expiry", current: &current, opts: update.UpdateView{IsExpire: true, ExpireDate: "soon"}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := allowlistExpiry(tt.current, tt.opts)
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
