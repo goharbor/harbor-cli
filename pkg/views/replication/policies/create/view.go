@@ -40,12 +40,19 @@ type CreateView struct {
 	CronString        string `json:"cron_string,omitempty"`
 
 	// Filter related fields
-	ResourceFilter string `json:"resource_filter,omitempty"` // All, image, or chart
-	NameFilter     string `json:"name_filter,omitempty"`
-	TagFilter      string `json:"tag_filter,omitempty"` // matching or excluding
-	TagPattern     string `json:"tag_pattern,omitempty"`
-	LabelFilter    string `json:"label_filter,omitempty"`  // matching or excluding
-	LabelPattern   string `json:"label_pattern,omitempty"` // label key=value pairs
+	ResourceFilter string      `json:"resource_filter,omitempty"` // All, image, or chart
+	NameFilter     string      `json:"name_filter,omitempty"`
+	TagFilter      string      `json:"tag_filter,omitempty"` // matching or excluding
+	TagPattern     string      `json:"tag_pattern,omitempty"`
+	TagFilters     []TagFilter `json:"tag_filters,omitempty"`
+	LabelFilter    string      `json:"label_filter,omitempty"`  // matching or excluding
+	LabelPattern   string      `json:"label_pattern,omitempty"` // label key=value pairs
+}
+
+// TagFilter is a single tag filter entry with its decoration and pattern.
+type TagFilter struct {
+	Decoration string `json:"decoration,omitempty"`
+	Pattern    string `json:"pattern,omitempty"`
 }
 
 func CreateRPolicyView(createView *CreateView, update bool) {
