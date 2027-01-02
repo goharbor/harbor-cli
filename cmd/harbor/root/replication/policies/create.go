@@ -151,7 +151,16 @@ func ConvertToPolicy(view *create.CreateView, registry *models.Registry) *models
 		filters = append(filters, nameFilter)
 	}
 
-	if view.TagPattern != "" {
+	if len(view.TagFilters) > 0 {
+		for _, tf := range view.TagFilters {
+			tagFilter = &models.ReplicationFilter{
+				Type:       "tag",
+				Value:      tf.Pattern,
+				Decoration: tf.Decoration,
+			}
+			filters = append(filters, tagFilter)
+		}
+	} else if view.TagPattern != "" {
 		tagFilter = &models.ReplicationFilter{
 			Type:       "tag",
 			Value:      view.TagPattern,
